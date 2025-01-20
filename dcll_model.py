@@ -1,6 +1,69 @@
 import openmc
+import numpy as np
+import openmc.stats
+import math
+import argparse
 
-model=openmc.model.Model.from_model_xml("model.xml")
+model = openmc.Model.from_model_xml("model.xml")
 
-plot = openmc.Plot()
-plot.basis = 'xz'
+def make_mesh_filter():
+    r_grid = np.linspace(0, 1200, 100)
+    z_grid = np.linspace(-300, 300, 100)
+    phi_grid = np.linspace(0, 2 * np.pi, 100)
+
+    mesh = openmc.CylindricalMesh(
+        r_grid=r_grid, z_grid=z_grid, phi_grid=phi_grid, mesh_id=1
+    )
+
+    mesh_filter = openmc.MeshFilter(mesh)
+    return mesh_filter
+
+def make_mesh_tally(mesh_filter):
+    tally = openmc.Tally()
+    tally.filters = [mesh_filter]
+    tally.scores = ["heating", "H3-production"]
+
+    model.tallies = [tally]
+    return model
+
+def make_mesh_vtk(model):
+    statepoint = model.run()
+    with openmc.StatePoint(statepoint) as sp:
+        meshes = sp.meshes
+    meshes[1].write_data_to_vtk(filename="test.vtk")
+
+def define_source(model):
+    model.settings.particles = 1
+    model.settings.batches = 1
+    model.settings.run_mode = "fixed source"
+    source = openmc.Source()
+    radius = openmc.stats.Discrete([800.0], [1])  # major radius
+    z_values = openmc.stats.Discrete([0], [1])
+    angle = openmc.stats.Uniform(a=0.0, b=math.radians(90))
+
+    source.space = openmc.stats.CylindricalIndependent(
+        r=radius, phi=angle, z=z_values, origin=(0.0, 0.0, 0.0)
+    )
+    source.angle = openmc.stats.Isotropic()
+    source.energy = openmc.stats.Discrete([14100000], [1])
+
+    model.settings.source= source
+    return model
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("-p", "--plot", action="store_true", help="Call the plotting functions if this flag is provided.")
+    args = parser.parse_args()
+
+    mesh_filter=make_mesh_filter()
+    model=make_mesh_tally(mesh_filter)
+    if args.plot:
+        make_mesh_vtk(model)
+        model.export_to_model_xml("model_with_tally.xml")
+
+    model=define_source(model)
+    model.run()
+    
+
+if __name__ == "__main__":
+    main()
