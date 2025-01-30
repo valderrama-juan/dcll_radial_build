@@ -1,6 +1,5 @@
 import openmc
 from radial_build_tools import ToroidalModel, RadialBuildPlot
-from dcll_json_to_openmc import makematerial
 import json
 
 def build_dcll_radial_model():
