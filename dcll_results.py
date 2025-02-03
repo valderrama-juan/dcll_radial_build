@@ -7,27 +7,26 @@ import math
 def get_results():
     sp=openmc.StatePoint('statepoint.10.h5')
     tally=sp.get_tally()
+    tally_data = tally.get_reshaped_data(expand_dims=True)
 
     heating = tally.get_slice(scores=['heating'])
     tritium = tally.get_slice(scores=['(n,Xt)'])
-    print(tally.mean.shape)
-    print(tally.mean, tally.std_dev)
-    print(heating.mean.shape)
-    print(heating.mean, heating.std_dev)
-    print(tritium.mean.shape)
-    print(tritium.mean, tritium.std_dev)
-    print(heating.sum)
-    print(tritium.sum)
+    heating_data = heating.get_reshaped_data(expand_dims=True)
+    tritium_data = tritium.get_reshaped_data(expand_dims=True)
 
-    #mesh=sp.meshes
-    #heating.mean.reshape(mesh.dimension)
-    #heating.std_dev.shape = ()
-    #heating.mean.shape = ()
-    #tritium.std_dev.shape = ()
-    #tritium.mean.shape = ()
-    #fig=plt.plot()
-    #fig.imshow(heating.mean)
-    #fig2=plt.plot()
-    #fig2.imshow(tritium.mean)
+    mesh=sp.meshes
+    print(tally.shape)
+    print(mesh[1])
+    print(len(mesh))
+    
+
+
+
+
+    #print(heating.mean)
+    
+    #print(mesh)
+    #print(mesh.keys)
+
 
 get_results()
