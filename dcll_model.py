@@ -10,6 +10,9 @@ model = openmc.Model.from_model_xml("model.xml")
 
 
 def make_mesh_filter():
+    """
+    Cylindrical Structured mesh over toroidal geometry
+    """
     r_grid = np.linspace(0, 1200, 100)
     z_grid = np.linspace(-300, 300, 100)
     phi_grid = np.linspace(0, 2 * np.pi, 100)
@@ -23,6 +26,9 @@ def make_mesh_filter():
 
 
 def make_mesh_tally(mesh_filter):
+    """
+    Heating and tritium production tally
+    """
     tally = openmc.Tally()
     tally.filters = [mesh_filter]
     tally.scores = ["heating", "H3-production"]
@@ -32,6 +38,9 @@ def make_mesh_tally(mesh_filter):
 
 
 def make_mesh_vtk(model):
+    """
+    VTK file for plotting mesh in Paraview
+    """
     statepoint = model.run()
     with openmc.StatePoint(statepoint) as sp:
         meshes = sp.meshes
@@ -39,7 +48,10 @@ def make_mesh_vtk(model):
 
 
 def define_source(model):
-    model.settings.particles = 1000
+    """
+    DT neutron source, ring in the center of the plasma
+    """
+    model.settings.particles = 10000
     model.settings.batches = 10
     model.settings.run_mode = "fixed source"
     source = openmc.Source()
@@ -52,15 +64,9 @@ def define_source(model):
     )
     source.angle = openmc.stats.Isotropic()
     source.energy = openmc.stats.Discrete([14100000], [1])
-    #plot_position=plot_source_position(source)
-    #plot_direction=plot_source_direction(this=source, n_samples=20)
-    #plot_position.show()
-    #plot_direction.show()
 
     model.settings.source = source
     return model
-
-
 
 
 def main():
