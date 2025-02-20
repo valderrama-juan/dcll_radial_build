@@ -15,13 +15,14 @@ def make_mesh_filter():
     """
     r_grid = np.linspace(0, 1200, 100)
     z_grid = np.linspace(-300, 300, 100)
-    phi_grid = np.linspace(0, 2 * np.pi, 100)
+    phi_grid = np.linspace(0, 2 * np.pi)
 
     mesh = openmc.CylindricalMesh(
         r_grid=r_grid, z_grid=z_grid, phi_grid=phi_grid, mesh_id=1
     )
 
     mesh_filter = openmc.MeshFilter(mesh)
+
     return mesh_filter
 
 
@@ -57,7 +58,7 @@ def define_source(model):
     source = openmc.Source()
     radius = openmc.stats.Discrete([800.0], [1])  # major radius
     z_values = openmc.stats.Discrete([0], [1])
-    angle = openmc.stats.Uniform(a=0.0, b=2*np.pi)
+    angle = openmc.stats.Uniform(a=0.0, b=2 * np.pi)
 
     source.space = openmc.stats.CylindricalIndependent(
         r=radius, phi=angle, z=z_values, origin=(0.0, 0.0, 0.0)
@@ -84,7 +85,6 @@ def main():
     if args.plot:
         make_mesh_vtk(model)
         model.export_to_model_xml("model_with_tally.xml")
-
 
     model = define_source(model)
     model.export_to_model_xml("model_with_mesh.xml")
