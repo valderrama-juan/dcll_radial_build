@@ -13,8 +13,8 @@ def make_mesh_filter():
     """
     Cylindrical Structured mesh over toroidal geometry
     """
-    r_grid = np.linspace(0, 1200, 100)
-    z_grid = np.linspace(-300, 300, 100)
+    r_grid = np.linspace(0, 1200, 200)
+    z_grid = np.linspace(-300, 300, 200)
     phi_grid = np.linspace(0, 2 * np.pi)
 
     mesh = openmc.CylindricalMesh(
@@ -33,9 +33,7 @@ def make_mesh_tally(mesh_filter):
     tally = openmc.Tally()
     tally.filters = [mesh_filter]
     tally.scores = ["heating", "H3-production"]
-
-    model.tallies = [tally]
-    return model
+    return tally
 
 
 def make_mesh_vtk(model):
@@ -47,14 +45,17 @@ def make_mesh_vtk(model):
         meshes = sp.meshes
     meshes[1].write_data_to_vtk(filename="test.vtk")
 
+def define_settings():
+    settings=openmc.Settings()
+    settings.particles = 100000
+    settings.batches = 10
+    settings.run_mode = "fixed source"
+    return settings
 
-def define_source(model):
+def define_source():
     """
     DT neutron source, ring in the center of the plasma
     """
-    model.settings.particles = 10000
-    model.settings.batches = 10
-    model.settings.run_mode = "fixed source"
     source = openmc.Source()
     radius = openmc.stats.Discrete([800.0], [1])  # major radius
     z_values = openmc.stats.Discrete([0], [1])
@@ -65,28 +66,24 @@ def define_source(model):
     )
     source.angle = openmc.stats.Isotropic()
     source.energy = openmc.stats.Discrete([14100000], [1])
-
-    model.settings.source = source
-    return model
+    return source
 
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "-p",
-        "--plot",
-        action="store_true",
-        help="Call the plotting functions if this flag is provided.",
-    )
-    args = parser.parse_args()
 
     mesh_filter = make_mesh_filter()
-    model = make_mesh_tally(mesh_filter)
-    if args.plot:
-        make_mesh_vtk(model)
-        model.export_to_model_xml("model_with_tally.xml")
+    tally = make_mesh_tally(mesh_filter)
+    model.tallies = [tally]
 
-    model = define_source(model)
+    #model=make_mesh_vtk(model)
+    #model.export_to_model_xml("model_with_tally.xml")
+    
+    settings= define_settings()
+    model.settings=settings
+
+    source = define_source()
+    model.settings.source = source
+    
     model.export_to_model_xml("model_with_mesh.xml")
     model.run()
 
