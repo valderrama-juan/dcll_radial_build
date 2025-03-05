@@ -26,11 +26,10 @@ def get_reshaped_heating_and_tritium_data():
 def plot_sum_of_phi_slices(heating_data, tritium_data):
     # sum of phi slices at the center
     print(heating_data.shape[2])
+    print(heating_data.shape)
     sp = openmc.StatePoint('statepoint.10.h5')
     mesh = sp.meshes[1]
-    r_grid = np.linspace(0, 1200, 99)
-    #r_grid=mesh.r_grid
-    #r_max = mesh.r_grid[-1]
+    r_grid = np.linspace(0, 1200, 98)
     total_heating = np.sum(heating_data[49, :, :], axis=0)
     total_tritium = np.sum(tritium_data[49, :, :], axis=0)
     fig, ax1 = plt.subplots()
