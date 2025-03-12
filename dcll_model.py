@@ -1,6 +1,7 @@
 import openmc
 import numpy as np
 import openmc.stats
+import os
 
 class DCLLRadialBuild:
     def __init__(self, model_path="model.xml"):
@@ -12,8 +13,8 @@ class DCLLRadialBuild:
         Creates a cylindrical structured mesh for toroidal geometry.
         """
         
-        r_grid = np.linspace(0, 1200, 200)
-        z_grid = np.linspace(-300, 300, 200)
+        r_grid = np.linspace(0, 1200, 99)
+        z_grid = np.linspace(-300, 300, 99)
         phi_grid = np.linspace(0, 2 * np.pi)
 
         mesh = openmc.CylindricalMesh(
@@ -23,19 +24,46 @@ class DCLLRadialBuild:
         self.mesh_filter = openmc.MeshFilter(mesh)
 
         return self.mesh_filter
+    
+    def make_flux_mesh_filter(self):
+        r_grid = np.linspace(0, 1200, 99)
+        z_grid = np.linspace(-0.5, 0.5, 2)
+        phi_grid = np.linspace(0, 2 * np.pi)
+
+        flux_mesh = openmc.CylindricalMesh(
+            r_grid=r_grid, z_grid=z_grid, phi_grid=phi_grid, mesh_id=2
+        )
+
+        self.flux_filter = openmc.MeshFilter(flux_mesh)
+
+        return self.flux_filter
+
+    def make_breeder_cell_filter(self):
+        self.cell_filter=openmc.CellFilter(5)
+
+        return self.cell_filter
 
 
-    def make_mesh_tally(self):
+
+    def make_tallies(self):
         """
         Creates a tally for heating and tritium production.
         """
         if self.mesh_filter is None:
             raise ValueError("Mesh filter must be created before the tally.")
 
-        tally = openmc.Tally()
-        tally.filters = [self.mesh_filter]
-        tally.scores = ["heating", "H3-production"]
-        self.model.tallies = [tally]
+        mesh_tally = openmc.Tally(tally_id=1)
+        mesh_tally.filters = [self.mesh_filter]
+        mesh_tally.scores = ["heating", "H3-production"]
+
+        flux_tally= openmc.Tally(tally_id=2)
+        flux_tally.filters = [self.flux_filter]
+        flux_tally.scores = ["flux"]
+        #cell_tally= openmc.Tally()
+        #cell_tally.filters = [self.cell_filter]
+        #cell_tally.scores = ['H3-production']
+        self.model.tallies = [mesh_tally, flux_tally]
+
 
 
     def make_mesh_vtk(self):
@@ -73,19 +101,23 @@ class DCLLRadialBuild:
         source.energy = openmc.stats.Discrete([14100000], [1])
         self.model.settings.source = source
 
-    def setup_simulation(self):
-        self.make_mesh_filter()
-        self.make_mesh_tally()
-        self.define_settings()
-        self.define_source()
+
 
 def main():
     """
     Prepares and runs the OpenMC simulation.
     """
+    #if os.path.exists('statepoint.10.h5'):
+    #    os.remove('statepoint.10.h5')
+    
     model = DCLLRadialBuild()
-    model.setup_simulation()
-    model.model.export_to_model_xml("model_with_mesh.xml")
+    model.make_mesh_filter()
+    #model.make_breeder_cell_filter()
+    model.make_flux_mesh_filter()
+    model.make_tallies()
+    model.define_settings()
+    model.define_source()
+    model.model.export_to_model_xml("model_full.xml")
     model.model.run()
 
 
