@@ -26,7 +26,7 @@ class DCLLRadialBuild:
         return self.mesh_filter
     
     def make_flux_mesh_filter(self):
-        r_grid = np.linspace(0, 1200, 99)
+        r_grid = np.linspace(0, 1200, 199)
         z_grid = np.linspace(-0.5, 0.5, 2)
         phi_grid = np.linspace(0, 2 * np.pi)
 
@@ -58,7 +58,7 @@ class DCLLRadialBuild:
 
         flux_tally= openmc.Tally(tally_id=2)
         flux_tally.filters = [self.flux_filter]
-        flux_tally.scores = ["flux"]
+        flux_tally.scores = ["flux", "H3-production"]
         #cell_tally= openmc.Tally()
         #cell_tally.filters = [self.cell_filter]
         #cell_tally.scores = ['H3-production']
@@ -107,8 +107,8 @@ def main():
     """
     Prepares and runs the OpenMC simulation.
     """
-    #if os.path.exists('statepoint.10.h5'):
-    #    os.remove('statepoint.10.h5')
+    if os.path.exists('statepoint.10.h5'):
+        os.remove('statepoint.10.h5')
     
     model = DCLLRadialBuild()
     model.make_mesh_filter()
