@@ -37,13 +37,37 @@ class DCLLRadialBuild:
         self.flux_filter = openmc.MeshFilter(flux_mesh)
 
         return self.flux_filter
+    
+    def make_outboard_breeder_mesh_filter(self):
+        r_grid = np.linspace(923, 973, 10)
+        z_grid = np.linspace(-0.5, 0.5, 2)
+        phi_grid = np.linspace(0, 2 * np.pi)
+
+        flux_mesh = openmc.CylindricalMesh(
+            r_grid=r_grid, z_grid=z_grid, phi_grid=phi_grid, mesh_id=3
+        )
+
+        self.outboard_breeder_filter = openmc.MeshFilter(flux_mesh)
+
+        return self.outboard_breeder_filter
+    
+    def make_inboard_breeder_mesh_filter(self):
+        r_grid = np.linspace(627, 677, 10)
+        z_grid = np.linspace(-0.5, 0.5, 2)
+        phi_grid = np.linspace(0, 2 * np.pi)
+
+        flux_mesh = openmc.CylindricalMesh(
+            r_grid=r_grid, z_grid=z_grid, phi_grid=phi_grid, mesh_id=4
+        )
+
+        self.inboard_breeder_filter = openmc.MeshFilter(flux_mesh)
+
+        return self.inboard_breeder_filter
 
     def make_breeder_cell_filter(self):
         self.cell_filter=openmc.CellFilter(5)
 
         return self.cell_filter
-
-
 
     def make_tallies(self):
         """
@@ -59,12 +83,22 @@ class DCLLRadialBuild:
         flux_tally= openmc.Tally(tally_id=2)
         flux_tally.filters = [self.flux_filter]
         flux_tally.scores = ["flux", "H3-production"]
+
         #cell_tally= openmc.Tally()
         #cell_tally.filters = [self.cell_filter]
         #cell_tally.scores = ['H3-production']
-        self.model.tallies = [mesh_tally, flux_tally]
 
+        outboard_breeder_tally = openmc.Tally(tally_id=3)
+        outboard_breeder_tally.filters = [self.outboard_breeder_filter]
+        outboard_breeder_tally.scores = ["flux", "H3-production"]
 
+        inboard_breeder_tally = openmc.Tally(tally_id=4)
+        inboard_breeder_tally.filters = [self.inboard_breeder_filter]
+        inboard_breeder_tally.scores = ["flux", "H3-production"]
+
+        self.model.tallies = [mesh_tally, flux_tally, outboard_breeder_tally, inboard_breeder_tally]
+
+        
 
     def make_mesh_vtk(self):
         """
@@ -114,6 +148,8 @@ def main():
     model.make_mesh_filter()
     #model.make_breeder_cell_filter()
     model.make_flux_mesh_filter()
+    model.make_outboard_breeder_mesh_filter()
+    model.make_inboard_breeder_mesh_filter()
     model.make_tallies()
     model.define_settings()
     model.define_source()
