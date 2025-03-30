@@ -39,7 +39,27 @@ class DCLLRadialBuild:
         return self.flux_filter
     
     def make_outboard_breeder_mesh_filter(self):
-        r_grid = np.linspace(923, 973, 10)
+        cells=self.model.geometry.get_all_cells()
+        target_cell_name = "breeder"
+        breeder = None
+        for cell in cells.values():
+            if cell.name == target_cell_name:
+                breeder = cell
+                break
+        minor_radii = []
+        if breeder:
+            region = breeder.region
+            surfaces = region.get_surfaces()
+            for surface_id, surface in surfaces.items():
+                coefficients = surface.coefficients
+                major_radius = coefficients.get("a")
+                minor_radius = coefficients.get("b")
+                minor_radii.append(minor_radius)
+
+        lower_bound=major_radius+min(minor_radii)
+        upper_bound=major_radius+max(minor_radii)
+    
+        r_grid = np.linspace(lower_bound, upper_bound, 10)
         z_grid = np.linspace(-0.5, 0.5, 2)
         phi_grid = np.linspace(0, 2 * np.pi)
 
@@ -52,7 +72,27 @@ class DCLLRadialBuild:
         return self.outboard_breeder_filter
     
     def make_inboard_breeder_mesh_filter(self):
-        r_grid = np.linspace(627, 677, 10)
+        cells=self.model.geometry.get_all_cells()
+        target_cell_name = "breeder"
+        breeder = None
+        for cell in cells.values():
+            if cell.name == target_cell_name:
+                breeder = cell
+                break
+        minor_radii = []
+        if breeder:
+            region = breeder.region
+            surfaces = region.get_surfaces()
+            for surface_id, surface in surfaces.items():
+                coefficients = surface.coefficients
+                major_radius = coefficients.get("a")
+                minor_radius = coefficients.get("b")
+                minor_radii.append(minor_radius)
+
+        lower_bound=major_radius-max(minor_radii)
+        upper_bound=major_radius-min(minor_radii)
+
+        r_grid = np.linspace(lower_bound, upper_bound, 10)
         z_grid = np.linspace(-0.5, 0.5, 2)
         phi_grid = np.linspace(0, 2 * np.pi)
 
@@ -134,8 +174,6 @@ class DCLLRadialBuild:
         source.angle = openmc.stats.Isotropic()
         source.energy = openmc.stats.Discrete([14100000], [1])
         self.model.settings.source = source
-
-
 
 def main():
     """
