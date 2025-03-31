@@ -4,11 +4,12 @@ import openmc.stats
 import os
 
 class DCLLRadialBuild:
-    def __init__(self, model_path="model.xml"):
+    def __init__(self, model_path):
         self.model = openmc.Model.from_model_xml(model_path)
         self.mesh_filter = None
+        self.tally_list=[]
 
-    def make_mesh_filter(self):
+    def make_mesh_tally(self):
         """
         Creates a cylindrical structured mesh for toroidal geometry.
         """
@@ -23,9 +24,12 @@ class DCLLRadialBuild:
 
         self.mesh_filter = openmc.MeshFilter(mesh)
 
-        return self.mesh_filter
-    
-    def make_flux_mesh_filter(self):
+        mesh_tally = openmc.Tally(tally_id=1)
+        mesh_tally.filters = [self.mesh_filter]
+        mesh_tally.scores = ["heating", "H3-production"]
+        self.tally_list.append(mesh_tally)
+
+    def make_flux_mesh_tally(self):
         r_grid = np.linspace(0, 1200, 199)
         z_grid = np.linspace(-0.5, 0.5, 2)
         phi_grid = np.linspace(0, 2 * np.pi)
@@ -36,9 +40,12 @@ class DCLLRadialBuild:
 
         self.flux_filter = openmc.MeshFilter(flux_mesh)
 
-        return self.flux_filter
+        flux_tally= openmc.Tally(tally_id=2)
+        flux_tally.filters = [self.flux_filter]
+        flux_tally.scores = ["flux", "H3-production"]
+        self.tally_list.append(flux_tally)
     
-    def make_outboard_breeder_mesh_filter(self):
+    def make_outboard_breeder_mesh_tally(self):
         cells=self.model.geometry.get_all_cells()
         target_cell_name = "breeder"
         breeder = None
@@ -69,9 +76,12 @@ class DCLLRadialBuild:
 
         self.outboard_breeder_filter = openmc.MeshFilter(flux_mesh)
 
-        return self.outboard_breeder_filter
+        outboard_breeder_tally = openmc.Tally(tally_id=3)
+        outboard_breeder_tally.filters = [self.outboard_breeder_filter]
+        outboard_breeder_tally.scores = ["flux", "H3-production"]
+        self.tally_list.append(outboard_breeder_tally)
     
-    def make_inboard_breeder_mesh_filter(self):
+    def make_inboard_breeder_mesh_tally(self):
         cells=self.model.geometry.get_all_cells()
         target_cell_name = "breeder"
         breeder = None
@@ -102,43 +112,30 @@ class DCLLRadialBuild:
 
         self.inboard_breeder_filter = openmc.MeshFilter(flux_mesh)
 
-        return self.inboard_breeder_filter
-
-    def make_breeder_cell_filter(self):
-        self.cell_filter=openmc.CellFilter(5)
-
-        return self.cell_filter
-
-    def make_tallies(self):
-        """
-        Creates a tally for heating and tritium production.
-        """
-        if self.mesh_filter is None:
-            raise ValueError("Mesh filter must be created before the tally.")
-
-        mesh_tally = openmc.Tally(tally_id=1)
-        mesh_tally.filters = [self.mesh_filter]
-        mesh_tally.scores = ["heating", "H3-production"]
-
-        flux_tally= openmc.Tally(tally_id=2)
-        flux_tally.filters = [self.flux_filter]
-        flux_tally.scores = ["flux", "H3-production"]
-
-        #cell_tally= openmc.Tally()
-        #cell_tally.filters = [self.cell_filter]
-        #cell_tally.scores = ['H3-production']
-
-        outboard_breeder_tally = openmc.Tally(tally_id=3)
-        outboard_breeder_tally.filters = [self.outboard_breeder_filter]
-        outboard_breeder_tally.scores = ["flux", "H3-production"]
-
         inboard_breeder_tally = openmc.Tally(tally_id=4)
         inboard_breeder_tally.filters = [self.inboard_breeder_filter]
         inboard_breeder_tally.scores = ["flux", "H3-production"]
+        self.tally_list.append(inboard_breeder_tally)
 
-        self.model.tallies = [mesh_tally, flux_tally, outboard_breeder_tally, inboard_breeder_tally]
 
-        
+    def make_breeder_cell_tally(self):
+        cells=self.model.geometry.get_all_cells()
+        target_cell_name = "breeder"
+        for cell in cells.values():
+            if cell.name == target_cell_name:
+                breeder = cell
+                break
+        self.cell_filter=openmc.CellFilter(breeder, filter_id=5)
+
+        cell_tally= openmc.Tally(tally_id=5)
+        cell_tally.filters = [self.cell_filter]
+        cell_tally.scores = ['H3-production']
+        self.tally_list.append(cell_tally)
+
+    def make_tallies(self):
+        print(self.tally_list)
+        self.model.tallies = self.tally_list
+    
 
     def make_mesh_vtk(self):
         """
@@ -182,12 +179,12 @@ def main():
     if os.path.exists('statepoint.10.h5'):
         os.remove('statepoint.10.h5')
     
-    model = DCLLRadialBuild()
-    model.make_mesh_filter()
-    #model.make_breeder_cell_filter()
-    model.make_flux_mesh_filter()
-    model.make_outboard_breeder_mesh_filter()
-    model.make_inboard_breeder_mesh_filter()
+    model = DCLLRadialBuild("model.xml")
+    model.make_mesh_tally()
+    model.make_breeder_cell_tally()
+    model.make_flux_mesh_tally()
+    model.make_outboard_breeder_mesh_tally()
+    model.make_inboard_breeder_mesh_tally()
     model.make_tallies()
     model.define_settings()
     model.define_source()
