@@ -23,6 +23,12 @@ def make_build_dict():
         },
         "breeder": {
             "thickness": 50,
+            "scores": ["heating", "H3-production"],
+            "mesh": {
+                "r_divisions": 10,
+                "z_bounds": [-0.5, 0.5],
+                "z_divisions": 2,
+            },
         },
         "bw": {
             "thickness": 2,
@@ -75,7 +81,9 @@ def make_build_dict():
     for layer_name, properties in build_dict.items():
         if "composition" not in properties.keys():
             properties["material_name"] = layer_name
-            properties["composition"] = material_dict[layer_name]["composition"]
+            properties["composition"] = material_dict[layer_name][
+                "composition"
+            ]
     return build_dict
 
 
@@ -93,7 +101,12 @@ def main():
     Writes model XML from ToroidalModel
     """
     parser = argparse.ArgumentParser()
-    parser.add_argument("-p", "--plot", action="store_true", help="Call the plotting function if this flag is provided.")
+    parser.add_argument(
+        "-p",
+        "--plot",
+        action="store_true",
+        help="Call the plotting function if this flag is provided.",
+    )
     args = parser.parse_args()
 
     major_radius = 800
@@ -108,8 +121,10 @@ def main():
     )
 
     model, cells = toroidal_model.get_openmc_model()
+    # build_cell_tallies(cells)
+    # model.openmc.Tallies(tally_list)
     model.export_to_model_xml()
-    build_dict = make_build_dict()
+
     if args.plot:
         plot_dcll_radial_build(build_dict)
 
