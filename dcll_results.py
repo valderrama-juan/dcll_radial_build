@@ -71,68 +71,6 @@ class DCLLResults:
         plt.savefig(filename)
         plt.close(fig)
 
-    def plot_sum_of_phi_slices(self, results, mesh_id, filename, markertype):
-        mesh = self.sp.meshes[mesh_id]
-        tally = self.sp.get_tally(id=mesh_id)
-        scores = tally.scores
-        r_grid = mesh.r_grid[:-1]
-        z_grid = mesh.z_grid[:-1]
-        z_center = int(len(z_grid) / 2)
-
-        data_totals = {}
-
-        for score in scores:
-            dataset = results[score]
-            total = np.sum(dataset[:, :, z_center], axis=1)
-            data_totals[score] = total
-
-        labels = []
-        ylabels = []
-
-        for i, score in enumerate(scores):
-
-            if score == "heating":
-                labels.append("Heating")
-                ylabels.append("Heating (eV/cm$^{2}$/source)")
-            elif score == "flux":
-                labels.append("Flux")
-                ylabels.append("Flux (n/cm$^{2}$/source)")
-            elif score == "(n,Xt)":
-                labels.append("Tritium Production")
-                ylabels.append("Tritium Production (Reactions/source)")
-
-        fig, ax1 = plt.subplots()
-
-        ax1.plot(
-            r_grid,
-            data_totals[scores[0]],
-            markertype,
-            color="r",
-            label=labels[0],
-            markersize=1,
-        )
-        ax1.set_xlabel("R (cm)")
-
-        ax1.set_ylabel(ylabels[0])
-        ax1.tick_params(axis="y", labelcolor="r")
-
-        ax2 = ax1.twinx()
-
-        ax2.plot(
-            r_grid,
-            data_totals[scores[1]],
-            markertype,
-            color="b",
-            label=labels[1],
-            markersize=1,
-        )
-        ax2.set_ylabel(ylabels[1])
-        ax2.tick_params(axis="y", labelcolor="b")
-
-        fig.legend()
-
-        plt.savefig(filename, bbox_inches="tight")
-
     def get_cell_tally_tbr(self, tally_name):
         cell_tally = self.sp.get_tally(name=tally_name)
         tbr = cell_tally.mean[0][0][0]
@@ -203,17 +141,7 @@ def main():
         ylabel2="Tritium Production (reactions/source)",
         filename="heating_vs_tbr.png",
     )
-    """
-    results.plot_sum_of_phi_slices(
-        full_mesh_results, 1, "heating_v_T.png", "-"
-    )
-    results.plot_sum_of_phi_slices(
-        outboard_results, 3, "outboard_results.png", "o"
-    )
-    results.plot_sum_of_phi_slices(
-        inboard_results, 4, "inboard_results.png", "o"
-    )
-    """
+
     results.get_cell_tally_tbr("breeder H3-production")
 
     results.calculate_total_ratio(
