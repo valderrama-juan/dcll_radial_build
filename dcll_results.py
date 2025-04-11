@@ -6,7 +6,7 @@ import pandas as pd
 
 
 class DCLLResults:
-    def __init__(self, statepoint_file="statepoint.10.h5"):
+    def __init__(self, statepoint_file):
         self.sp = openmc.StatePoint(statepoint_file)
 
     def make_mesh_to_vtk(self, tally_name, filename):
@@ -45,15 +45,26 @@ class DCLLResults:
         return fig, ax1, ax2
 
     def add_radial_profile_to_plot(
-        self, ax, mesh, reshaped_data, markertype, color, label
+        self, ax, mesh, reshaped_data, std_dev, markertype, color, label
     ):
         r_grid = mesh.r_grid[:-1]
         z_grid = mesh.z_grid[:-1]
         z_center = int(len(z_grid) / 2)
 
         radial_sum = np.sum(reshaped_data[:, :, z_center], axis=1)
+        midplane_unc = std_dev[:, :, z_center]
+        unc = np.sqrt(np.sum(midplane_unc**2, axis=1))
 
-        ax.plot(r_grid, radial_sum, markertype, label=label, color=color)
+        ax.errorbar(
+            r_grid,
+            radial_sum,
+            yerr=unc,
+            fmt=markertype,
+            label=label,
+            color=color,
+            ecolor="black",
+            capsize=3,
+        )
         ax.set_xlabel("R (cm)")
         ax.grid(True)
 
@@ -69,12 +80,14 @@ class DCLLResults:
 
         fig.tight_layout()
         plt.savefig(filename)
+        plt.show()
         plt.close(fig)
 
     def get_cell_tally_tbr(self, tally_name):
         cell_tally = self.sp.get_tally(name=tally_name)
         tbr = cell_tally.mean[0][0][0]
         tbr_unc = cell_tally.std_dev[0][0][0]
+        print(tbr_unc / tbr)
         print(f"TBR (cell) = {tbr} ± {tbr_unc}")
 
     def calculate_total_ratio(
@@ -92,7 +105,7 @@ class DCLLResults:
             (total_heating_unc / total_heating) ** 2
             + (total_tritium_unc / total_tritium) ** 2
         )
-
+        print(ratio_uncertainty / ratio)
         print(f"ratio = {ratio} ± {ratio_uncertainty}")
 
     def calculate_tbr(self, tritium_data, tritium_std_dev):
@@ -100,9 +113,47 @@ class DCLLResults:
         tbr_unc = np.sqrt(np.sum(tritium_std_dev**2))
         print(f"TBR (mesh) = {tbr} ± {tbr_unc}")
 
+    def plot_heating_vs_tritium(results_list, labels, filename):
+        fig, ax1, ax2 = results_list[0].init_phi_plot()
+
+        for results, label in zip(results_list, labels):
+            reshaped_data, std_dev, mesh = results.get_reshaped_data(
+                "full mesh tally"
+            )
+
+            results.add_radial_profile_to_plot(
+                ax1,
+                mesh,
+                reshaped_data["heating"],
+                std_dev["heating"],
+                markertype="-o",
+                color="red" if "90" in label else "orange",  # or customize
+                label=f"{label} Heating",
+            )
+
+            results.add_radial_profile_to_plot(
+                ax2,
+                mesh,
+                reshaped_data["(n,Xt)"],
+                std_dev["(n,Xt)"],
+                markertype="-s",
+                color="blue" if "90" in label else "green",  # or customize
+                label=f"{label} Tritium",
+            )
+
+        results_list[0].finalize_dual_axis_plot(
+            fig,
+            ax1,
+            ax2,
+            ylabel1="Heating (eV/cm²/source)",
+            ylabel2="Tritium Production (reactions/source)",
+            filename=filename,
+        )
+
 
 def main():
-    results = DCLLResults()
+    resultsLi90 = DCLLResults("statepointPb157Li90.10.h5")
+    resultsLinat = DCLLResults("statepointPb157Linat.10.h5")
     """
     results.make_mesh_to_vtk("full mesh tally", "heating_v_Tmesh.vtk")
     results.make_mesh_to_vtk(
@@ -111,29 +162,38 @@ def main():
     results.make_mesh_to_vtk("inboard mesh tally", "inboard_flux_v_Tmesh.vtk")
     """
     full_mesh_results, full_mesh_std_dev, full_mesh = (
-        results.get_reshaped_data("full mesh tally")
+        resultsLi90.get_reshaped_data("full mesh tally")
     )
-    outboard_results = results.get_reshaped_data("outboard mesh tally")
-    inboard_results = results.get_reshaped_data("inboard mesh tally")
+    full_mesh_results_nat, full_mesh_std_dev_nat, full_mesh_nat = (
+        resultsLinat.get_reshaped_data("full mesh tally")
+    )
+    outboard_results, outboard_std_dev, outboard_mesh = (
+        resultsLi90.get_reshaped_data("outboard mesh tally")
+    )
+    inboard_results, inboard_std_dev, inboard_mesh = (
+        resultsLi90.get_reshaped_data("inboard mesh tally")
+    )
 
-    fig, ax1, ax2 = results.init_phi_plot()
-    results.add_radial_profile_to_plot(
+    fig, ax1, ax2 = resultsLi90.init_phi_plot()
+    resultsLi90.add_radial_profile_to_plot(
         ax1,
         full_mesh,
         full_mesh_results["heating"],
-        markertype="-",
+        full_mesh_std_dev["heating"],
+        markertype="o",
         color="r",
         label="Heating",
     )
-    results.add_radial_profile_to_plot(
+    resultsLi90.add_radial_profile_to_plot(
         ax2,
         full_mesh,
         full_mesh_results["(n,Xt)"],
-        markertype="-",
+        full_mesh_std_dev["(n,Xt)"],
+        markertype="o",
         color="b",
         label="Tritium Production",
     )
-    results.finalize_dual_axis_plot(
+    resultsLi90.finalize_dual_axis_plot(
         fig,
         ax1,
         ax2,
@@ -142,15 +202,71 @@ def main():
         filename="heating_vs_tbr.png",
     )
 
-    results.get_cell_tally_tbr("breeder H3-production")
+    resultsLi90.get_cell_tally_tbr("breeder H3-production")
 
-    results.calculate_total_ratio(
+    fig2, ax1, ax2 = resultsLi90.init_phi_plot()
+    resultsLi90.add_radial_profile_to_plot(
+        ax1,
+        outboard_mesh,
+        outboard_results["flux"],
+        outboard_std_dev["flux"],
+        markertype="o",
+        color="r",
+        label="Neutron Flux",
+    )
+    resultsLi90.add_radial_profile_to_plot(
+        ax2,
+        outboard_mesh,
+        outboard_results["(n,Xt)"],
+        outboard_std_dev["(n,Xt)"],
+        markertype="o",
+        color="b",
+        label="Tritium Production",
+    )
+    resultsLi90.finalize_dual_axis_plot(
+        fig2,
+        ax1,
+        ax2,
+        ylabel1="Neutron Flux (neutrons/source)",
+        ylabel2="Tritium Production (reactions/source)",
+        filename="outboard.png",
+    )
+
+    fig3, ax1, ax2 = resultsLi90.init_phi_plot()
+    resultsLi90.add_radial_profile_to_plot(
+        ax1,
+        inboard_mesh,
+        inboard_results["flux"],
+        inboard_std_dev["flux"],
+        markertype="o",
+        color="r",
+        label="Neutron Flux",
+    )
+    resultsLi90.add_radial_profile_to_plot(
+        ax2,
+        inboard_mesh,
+        inboard_results["(n,Xt)"],
+        inboard_std_dev["(n,Xt)"],
+        markertype="o",
+        color="b",
+        label="Tritium Production",
+    )
+    resultsLi90.finalize_dual_axis_plot(
+        fig3,
+        ax1,
+        ax2,
+        ylabel1="Neutron Flux (neutrons/source)",
+        ylabel2="Tritium Production (reactions/source)",
+        filename="inboard.png",
+    )
+
+    resultsLi90.calculate_total_ratio(
         full_mesh_results["heating"],
         full_mesh_results["(n,Xt)"],
         full_mesh_std_dev["heating"],
         full_mesh_std_dev["(n,Xt)"],
     )
-    results.calculate_tbr(
+    resultsLi90.calculate_tbr(
         full_mesh_results["(n,Xt)"], full_mesh_std_dev["(n,Xt)"]
     )
 

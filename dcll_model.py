@@ -177,6 +177,7 @@ def main():
     model.define_source()
     # model.model.export_to_model_xml("model_full.xml")
     model.model.run()
+    os.rename("statepoint.10.h5", "statepointPb157Linat.10.h5")
 
 
 if __name__ == "__main__":

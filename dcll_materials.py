@@ -8,7 +8,10 @@ def mix_material_data():
     Returns material dictionary with composition and citation information
     """
     material_dict = {
-        "sol": {"composition": {"Void": 1.0}, "citation": "DavisFusEngDes_2018"},
+        "sol": {
+            "composition": {"Void": 1.0},
+            "citation": "DavisFusEngDes_2018",
+        },
         "fw_armor": {
             "composition": {"W": 1.0},
             "density_factor": 0.91,
@@ -24,7 +27,7 @@ def mix_material_data():
         },
         "breeder": {
             "composition": {
-                "Pb157Li90": 0.737,
+                "Pb157Linat": 0.737,
                 "SiC": 0.039,
                 "HeNIST": 0.149,
                 "MF82H": 0.075,
@@ -51,7 +54,10 @@ def mix_material_data():
             "composition": {"HeNIST": 0.2, "MF82H": 0.28, "BMF82H": 0.52},
             "citation": "DavisFusEngDes_2018",
         },
-        "gap_1": {"composition": {"Void": 1.0}, "citation": "DavisFusEngDes_2018"},
+        "gap_1": {
+            "composition": {"Void": 1.0},
+            "citation": "DavisFusEngDes_2018",
+        },
         "vv_front_plate": {
             "composition": {"SS316L": 1.0},
             "citation": "DavisFusEngDes_2018",
@@ -64,7 +70,10 @@ def mix_material_data():
             "composition": {"SS316LN": 1.0},
             "citation": "DavisFusEngDes_2018",
         },
-        "gap_2": {"composition": {"AirSTP": 1.0}, "citation": "ZhouEUDEMOHCPB_2023"},
+        "gap_2": {
+            "composition": {"AirSTP": 1.0},
+            "citation": "ZhouEUDEMOHCPB_2023",
+        },
         "lts_front_plate": {
             "composition": {"Cr3FS": 0.39, "BMF82H": 0.29, "Water": 0.32},
             "citation": "DavisFusEngDes_2018",
