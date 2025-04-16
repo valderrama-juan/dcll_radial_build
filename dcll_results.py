@@ -64,9 +64,10 @@ class DCLLResults:
             color=color,
             ecolor="black",
             capsize=3,
+            markersize=5,
         )
         ax.set_xlabel("R (cm)")
-        ax.grid(True)
+        # ax.grid(True)
 
     def finalize_dual_axis_plot(
         self, fig, ax1, ax2, ylabel1, ylabel2, filename
@@ -76,12 +77,32 @@ class DCLLResults:
         ax1.tick_params(axis="y", labelcolor="r")
         ax2.tick_params(axis="y", labelcolor="b")
 
-        fig.legend(loc="upper right")
+        ax2.set_yticks(
+            np.linspace(
+                ax2.get_yticks()[0],
+                ax2.get_yticks()[-1],
+                len(ax1.get_yticks()) - 2,
+            )
+        )
+
+        ylim_ax1 = (
+            ax1.get_yticks()[-1]
+            + (ax1.get_yticks()[1] - ax1.get_yticks()[0]) * 0.75
+        )
+        ylim_ax2 = (
+            ax2.get_yticks()[-1]
+            + (ax2.get_yticks()[1] - ax2.get_yticks()[0]) * 0.75
+        )
+
+        ax1.set_ylim = [0, ylim_ax1]
+        ax2.set_ylim = [0, ylim_ax2]
+
+        fig.legend(loc="upper right", bbox_to_anchor=(1, 0.5))
 
         fig.tight_layout()
         plt.savefig(filename)
         plt.show()
-        plt.close(fig)
+        # plt.close(fig)
 
     def get_cell_tally_tbr(self, tally_name):
         cell_tally = self.sp.get_tally(name=tally_name)
@@ -170,10 +191,13 @@ def main():
     outboard_results, outboard_std_dev, outboard_mesh = (
         resultsLi90.get_reshaped_data("outboard mesh tally")
     )
+    outboard_results_nat, outboard_std_dev_nat, outboard_mesh_nat = (
+        resultsLinat.get_reshaped_data("outboard mesh tally")
+    )
     inboard_results, inboard_std_dev, inboard_mesh = (
         resultsLi90.get_reshaped_data("inboard mesh tally")
     )
-
+    ####### FULL MESH ########
     fig, ax1, ax2 = resultsLi90.init_phi_plot()
     resultsLi90.add_radial_profile_to_plot(
         ax1,
@@ -204,24 +228,45 @@ def main():
 
     resultsLi90.get_cell_tally_tbr("breeder H3-production")
 
+    ######## Out #######
+
     fig2, ax1, ax2 = resultsLi90.init_phi_plot()
     resultsLi90.add_radial_profile_to_plot(
         ax1,
         outboard_mesh,
         outboard_results["flux"],
         outboard_std_dev["flux"],
-        markertype="o",
+        markertype="--",
         color="r",
-        label="Neutron Flux",
+        label="Neutron Flux Li90",
     )
     resultsLi90.add_radial_profile_to_plot(
         ax2,
         outboard_mesh,
         outboard_results["(n,Xt)"],
         outboard_std_dev["(n,Xt)"],
-        markertype="o",
+        markertype="--",
         color="b",
-        label="Tritium Production",
+        label="Tritium Production Li90",
+    )
+    resultsLinat.add_radial_profile_to_plot(
+        ax1,
+        outboard_mesh_nat,
+        outboard_results_nat["flux"],
+        outboard_std_dev_nat["flux"],
+        markertype="-",
+        color="r",
+        label="Neutron Flux LiNat",
+    )
+
+    resultsLinat.add_radial_profile_to_plot(
+        ax2,
+        outboard_mesh_nat,
+        outboard_results_nat["(n,Xt)"],
+        outboard_std_dev_nat["(n,Xt)"],
+        markertype="-",
+        color="b",
+        label="Tritium Production LiNat",
     )
     resultsLi90.finalize_dual_axis_plot(
         fig2,
@@ -231,7 +276,8 @@ def main():
         ylabel2="Tritium Production (reactions/source)",
         filename="outboard.png",
     )
-
+    ########## in ############
+    """
     fig3, ax1, ax2 = resultsLi90.init_phi_plot()
     resultsLi90.add_radial_profile_to_plot(
         ax1,
@@ -259,6 +305,13 @@ def main():
         ylabel2="Tritium Production (reactions/source)",
         filename="inboard.png",
     )
+    r_grid = outboard_mesh.r_grid[:-1]
+    z_grid = outboard_mesh.z_grid[:-1]
+    z_center = int(len(z_grid) / 2)
+
+    radial_sum = np.sum(outboard_results["flux"][:, :, z_center], axis=1)
+    midplane_unc = outboard_std_dev["flux"][:, :, z_center]
+    unc = np.sqrt(np.sum(midplane_unc**2, axis=1))
 
     resultsLi90.calculate_total_ratio(
         full_mesh_results["heating"],
@@ -266,9 +319,7 @@ def main():
         full_mesh_std_dev["heating"],
         full_mesh_std_dev["(n,Xt)"],
     )
-    resultsLi90.calculate_tbr(
-        full_mesh_results["(n,Xt)"], full_mesh_std_dev["(n,Xt)"]
-    )
+    resultsLi90.calculate_tbr(full_mesh_results["(n,Xt)"], full_mesh_std_dev["(n,Xt)"])
 
     # heating_data, tritium_data= get_reshaped_heating_and_tritium_data()
     # outboard_flux_data, outboard_tritium_data_flux=get_reshaped_outboard_breeder_flux_data()
@@ -280,6 +331,7 @@ def main():
     # isolate_outboard_breeder_results(outboard_flux_data, outboard_tritium_data_flux)
     # isolate_inboard_breeder_results(inboard_flux_data, inboard_tritium_data_flux)
     # get_cell_tally_results()
+    """
 
 
 if __name__ == "__main__":
