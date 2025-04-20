@@ -1,5 +1,6 @@
 import openmc
 import numpy as np
+import openmc.mgxs
 import openmc.stats
 import os
 import dcll_radial_build
@@ -43,10 +44,10 @@ class DCLLRadialBuild:
         )
 
         self.flux_filter = openmc.MeshFilter(flux_mesh)
-
-        flux_tally = openmc.Tally()
-        flux_tally.filters = [self.flux_filter]
-        flux_tally.scores = ["flux", "H3-production"]
+        self.energy_filter = openmc.EnergyFilter([0, 0.1e6, 1.0e6, 14.2e6])
+        flux_tally = openmc.Tally(name="neutron energy tally")
+        flux_tally.filters = [self.flux_filter, self.energy_filter]
+        flux_tally.scores = ["flux"]
         self.tally_list.append(flux_tally)
 
     def make_outboard_breeder_mesh_tally(self):
@@ -81,8 +82,14 @@ class DCLLRadialBuild:
         self.outboard_breeder_filter = openmc.MeshFilter(flux_mesh)
 
         outboard_breeder_tally = openmc.Tally(name="outboard mesh tally")
-        outboard_breeder_tally.filters = [self.outboard_breeder_filter]
+        energy_bins = openmc.mgxs.GROUP_STRUCTURES["VITAMIN-J-175"]
+        energy_filter = openmc.EnergyFilter(energy_bins)
+        outboard_breeder_tally.filters = [
+            self.outboard_breeder_filter,
+            energy_filter,
+        ]
         outboard_breeder_tally.scores = ["flux", "H3-production"]
+
         self.tally_list.append(outboard_breeder_tally)
 
     def make_inboard_breeder_mesh_tally(self):
@@ -138,7 +145,7 @@ class DCLLRadialBuild:
         Defines OpenMC simulation settings.
         """
         settings = openmc.Settings()
-        settings.particles = 1000
+        settings.particles = 100000
         settings.batches = 10
         settings.run_mode = "fixed source"
         self.model.settings = settings
@@ -168,16 +175,16 @@ def main():
         os.remove("statepoint.10.h5")
 
     model = DCLLRadialBuild("model.xml")
-    model.make_mesh_tally()
-    # model.make_flux_mesh_tally()
+    # model.make_mesh_tally()
+    model.make_flux_mesh_tally()
     model.make_outboard_breeder_mesh_tally()
-    model.make_inboard_breeder_mesh_tally()
+    # model.make_inboard_breeder_mesh_tally()
     model.make_tallies()
     model.define_settings()
     model.define_source()
     # model.model.export_to_model_xml("model_full.xml")
     model.model.run()
-    os.rename("statepoint.10.h5", "statepointPb157Linat.10.h5")
+    os.rename("statepoint.10.h5", "statepointPb157Li90NeutronEnergy.10.h5")
 
 
 if __name__ == "__main__":
