@@ -176,15 +176,15 @@ def main():
 
     model = DCLLRadialBuild("model.xml")
     # model.make_mesh_tally()
-    model.make_flux_mesh_tally()
-    model.make_outboard_breeder_mesh_tally()
+    # model.make_flux_mesh_tally()
+    # model.make_outboard_breeder_mesh_tally()
     # model.make_inboard_breeder_mesh_tally()
     model.make_tallies()
     model.define_settings()
     model.define_source()
     # model.model.export_to_model_xml("model_full.xml")
     model.model.run()
-    os.rename("statepoint.10.h5", "statepointPb157Li90NeutronEnergy.10.h5")
+    os.rename("statepoint.10.h5", "statepointfwEnergy.10.h5")
 
 
 if __name__ == "__main__":

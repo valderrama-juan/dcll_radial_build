@@ -23,28 +23,41 @@ class DCLLResults:
             filename=filename, datasets=datasets, volume_normalization=True
         )
 
+    def estimate_source_stength(self):
+        fw_area = 4 * np.pi**2 * 8 * 1.192  # m^2
+        target_power = 1.5 * 10**6 * fw_area  # W
+        fe_heating = 0.34469961507134755  # Mev/source
+        Conv = 1.602 * 10**-13  # J/MeV
+        self.source_strength = target_power / (fe_heating * Conv)
+
     def get_reshaped_data(self, tally_name):
         tally = self.sp.get_tally(name=tally_name)
         scores = tally.scores
         mesh = tally.filters[0].mesh
         reshaped_data = {}
         std_dev = {}
+        volumes = mesh.volumes.reshape(mesh.dimension)
+        source_strength = 1.0226191658756033e22
         for score in scores:
             slice = tally.get_slice(scores=[score])
             data = slice.get_reshaped_data(expand_dims=True)
-            std_dev_data = slice.get_reshaped_data(
-                value="std_dev", expand_dims=True
-            )
+            std_dev_data = slice.get_reshaped_data(value="std_dev", expand_dims=True)
             if len(tally.filters) == 2:
                 data = data.sum(axis=3)
                 std_dev_data = std_dev_data.sum(axis=3)
 
-            reshaped_data[score] = data.squeeze(axis=(3, 4))
-            std_dev[score] = std_dev_data.squeeze(axis=(3, 4))
+            # Remove unnecessary dimensions
+            data = data.squeeze(axis=(3, 4))
+            std_dev_data = std_dev_data.squeeze(axis=(3, 4))
+
+            # Normalize by volume (broadcasting)
+            reshaped_data[score] = data / volumes * source_strength
+            std_dev[score] = std_dev_data / volumes * source_strength
+
         return reshaped_data, std_dev, mesh
 
     def init_phi_plot(self):
-        fig, ax1 = plt.subplots()
+        fig, ax1 = plt.subplots(figsize=(8, 6))
         ax2 = ax1.twinx()
         return fig, ax1, ax2
 
@@ -57,12 +70,18 @@ class DCLLResults:
         z_grid = mesh.z_grid[:-1]
         z_center = int(len(z_grid) / 2)
 
+        r = r_grid - r_grid[0]
+
         radial_sum = np.sum(reshaped_data[:, :, z_center], axis=1)
         midplane_unc = std_dev[:, :, z_center]
         unc = np.sqrt(np.sum(midplane_unc**2, axis=1))
-
+        """
+        r_grid = r_grid[start:end]
+        radial_sum = radial_sum[start:end]
+        unc = unc[start:end]
+        """
         ax.errorbar(
-            r_grid,
+            r,
             radial_sum,
             yerr=unc,
             fmt=markertype,
@@ -73,18 +92,16 @@ class DCLLResults:
             markersize=4,
             lw=1,
         )
-        ax.set_xlabel("R (cm)")
+        ax.set_xlabel("Depth in Outboard Breeder (cm)")
         # ax.grid(True)
 
-    def finalize_dual_axis_plot(
-        self, fig, ax1, ax2, ylabel1, ylabel2, filename
-    ):
+    def finalize_dual_axis_plot(self, fig, ax1, ax2, ylabel1, ylabel2, filename):
         ax1.set_ylabel(ylabel1, color="black")
-        ax1.tick_params(axis="y", labelcolor="black")
+        ax1.tick_params(axis="y", labelcolor="black", labelsize=12)
 
         if ax2 is not None:
             ax2.set_ylabel(ylabel2, color="black")
-            ax2.tick_params(axis="y", labelcolor="black")
+            ax2.tick_params(axis="y", labelcolor="black", labelsize=12)
             ax2.ticklabel_format(style="sci", axis="y", scilimits=(0, 0))
 
         fig.legend(loc="upper right", bbox_to_anchor=(0.9, 0.94))
@@ -129,9 +146,7 @@ class DCLLResults:
         fig, ax1, ax2 = results_list[0].init_phi_plot()
 
         for results, label in zip(results_list, labels):
-            reshaped_data, std_dev, mesh = results.get_reshaped_data(
-                "full mesh tally"
-            )
+            reshaped_data, std_dev, mesh = results.get_reshaped_data("full mesh tally")
 
             results.add_radial_profile_to_plot(
                 ax1,
@@ -207,9 +222,7 @@ class DCLLResults:
         energy_filter = tally.find_filter(openmc.EnergyFilter)
 
         if not mesh_filter or not energy_filter:
-            raise ValueError(
-                "Tally must have both a mesh and an energy filter."
-            )
+            raise ValueError("Tally must have both a mesh and an energy filter.")
         mean = tally.get_reshaped_data("mean")
         energy = mean[:, :, 0, 0]
         reshaped_energy = energy.reshape((9, 49, 1, 175))
@@ -240,9 +253,7 @@ class DCLLResults:
         energy_filter = tally.find_filter(openmc.EnergyFilter)
 
         if not mesh_filter or not energy_filter:
-            raise ValueError(
-                "Tally must have both a mesh and an energy filter."
-            )
+            raise ValueError("Tally must have both a mesh and an energy filter.")
         mean = tally.get_reshaped_data("mean")
         energy = mean[:, :, 0, 0]
         reshaped_energy = energy.reshape((9, 49, 1, 175))
@@ -251,14 +262,84 @@ class DCLLResults:
 
         return data
 
+    def get_energy_spectrum_with_lethargy(self, tally_name, E_ref=14.1e6):
+        """
+        Extracts the lethargy spectrum (flux per unit lethargy) at the inner and outer mesh locations.
+
+        Args:
+            tally_name (str): Name of tally with energy bins.
+            E_ref (float): Reference energy for lethargy computation (in eV).
+
+        Returns:
+            dict: Dictionary with lethargy midpoints and flux spectra for inner and outer mesh regions.
+        """
+
+        # Get tally and filters
+        tally = self.sp.get_tally(name=tally_name)
+        mesh_filter = tally.find_filter(openmc.MeshFilter)
+        energy_filter = tally.find_filter(openmc.EnergyFilter)
+        energy_tuples = energy_filter.bins  # List of (E_low, E_high)
+        energy_bins = np.array([t[0] for t in energy_tuples] + [energy_tuples[-1][1]])
+
+        if not mesh_filter or not energy_filter:
+            raise ValueError("Tally must have both mesh and energy filters.")
+
+        # Get energy bin edges and compute lethargy
+        # shape: (N+1,)
+        energy_mids = 0.5 * (energy_bins[:-1] + energy_bins[1:])  # midpoints
+        lethargy_edges = np.log(E_ref / energy_bins[::-1])
+        lethargy_widths = np.diff(lethargy_edges)
+        lethargy_mid = 0.5 * (lethargy_edges[:-1] + lethargy_edges[1:])
+
+        # Extract tally mean data and reshape
+        mean = tally.get_reshaped_data("mean")  # (N_mesh, N_energy)
+        energy = mean[:, :, 0, 0]
+        reshaped_energy = energy.reshape((9, 49, 1, 175))  # shape: (r, z, 1, energy)
+
+        # Inner mesh: radial index 0
+        inner_spectrum = reshaped_energy[0, :, 0, :]
+        inner_spectrum = inner_spectrum.mean(axis=0)
+
+        # Outer mesh: radial index -1 (or 8)
+        outer_spectrum = reshaped_energy[-1, :, 0, :]
+        outer_spectrum = outer_spectrum.mean(axis=0)
+
+        # Normalize by lethargy width
+        flux_inner = inner_spectrum / lethargy_widths
+        flux_outer = outer_spectrum / lethargy_widths
+
+        # Normalize to compare shape only
+        flux_inner /= np.sum(flux_inner)
+        flux_outer /= np.sum(flux_outer)
+
+        energy_mids = energy_mids
+
+        # Plot
+        plt.figure(figsize=(8, 6))
+        plt.stairs(flux_inner, energy_bins, label="Innermost Point", color="red")
+        plt.stairs(flux_outer, energy_bins, label="Outermost Point", color="blue")
+        plt.xlabel("Energy (eV)")
+        plt.ylabel("Flux per Unit Lethargy (a.u.)")
+        plt.yscale("log")
+        plt.xscale("log")
+        plt.grid(True, which="both", ls="--", alpha=0.5)
+        plt.legend()
+        plt.tight_layout()
+        plt.show()
+        plt.savefig("energy_spectra.png")
+
 
 def main():
+
     resultsLi90 = DCLLResults("statepointPb157Li90.10.h5")
     resultsLinat = DCLLResults("statepointPb157Linat.10.h5")
     resultsLi30 = DCLLResults("statepointPb157Li30.10.h5")
     resultsLi60 = DCLLResults("statepointPb157Li60.10.h5")
     results90E = DCLLResults("statepointPb157Li90NeutronEnergy.10.h5")
-
+    resultsLi90.estimate_source_stength()
+    plt.rcParams["axes.labelsize"] = 22  # Set x and y labels font size
+    plt.rcParams["axes.titlesize"] = 24  # Set title font size
+    plt.rcParams["legend.fontsize"] = 18  # Set legend font size
     """
     results.make_mesh_to_vtk("full mesh tally", "heating_v_Tmesh.vtk")
     results.make_mesh_to_vtk(
@@ -266,8 +347,8 @@ def main():
     )
     results.make_mesh_to_vtk("inboard mesh tally", "inboard_flux_v_Tmesh.vtk")
     """
-    full_mesh_results90, full_mesh_std_dev90, full_mesh = (
-        resultsLi90.get_reshaped_data("full mesh tally")
+    full_mesh_results90, full_mesh_std_dev90, full_mesh = resultsLi90.get_reshaped_data(
+        "full mesh tally"
     )
     full_mesh_results_nat, full_mesh_std_dev_nat, full_mesh_nat = (
         resultsLinat.get_reshaped_data("full mesh tally")
@@ -295,18 +376,18 @@ def main():
         resultsLi60.get_reshaped_data("outboard mesh tally")
     )
 
-    inboard_results, inboard_std_dev, inboard_mesh = (
-        resultsLi90.get_reshaped_data("inboard mesh tally")
+    inboard_results, inboard_std_dev, inboard_mesh = resultsLi90.get_reshaped_data(
+        "inboard mesh tally"
     )
 
-    inboard_results, inboard_std_dev, inboard_mesh = (
-        resultsLi90.get_reshaped_data("inboard mesh tally")
+    inboard_results, inboard_std_dev, inboard_mesh = resultsLi90.get_reshaped_data(
+        "inboard mesh tally"
     )
 
     flux_results, flux_std_dev, flux_mesh = results90E.get_reshaped_data(
         "neutron energy tally"
     )
-
+    """
     fig6, ax7, ax8 = results90E.init_phi_plot()
     results90E.add_radial_profile_to_plot(
         ax7,
@@ -326,6 +407,9 @@ def main():
     )
     spectrum2 = results90E.get_energy_spectrum_at_outer("outboard mesh tally")
 
+    """
+    results90E.get_energy_spectrum_with_lethargy("outboard mesh tally")
+
     # bin_edges = energy_bins.flatten()
     # bin_edges = np.unique(bin_edges)
 
@@ -334,7 +418,7 @@ def main():
 
     # energy_step = np.repeat(bin_edges[1:], 2)
     # energy_step = np.insert(energy_step, 0, bin_edges[0])
-
+    """
     plt.figure()
     plt.plot(
         energy_bins,
@@ -356,15 +440,15 @@ def main():
     plt.tight_layout()
     plt.savefig("energy_spectra_comparison.png")
     plt.show()
-
+    """
     ####### FULL MESH ########
 
     fig, ax1, ax2 = resultsLi90.init_phi_plot()
     resultsLi90.add_radial_profile_to_plot(
         ax1,
         full_mesh,
-        full_mesh_results90["heating"],
-        full_mesh_std_dev90["heating"],
+        full_mesh_results90["heating"] * 10**-6,
+        full_mesh_std_dev90["heating"] * 10**-6,
         markertype="-o",
         color="orange",
         label="Heating",
@@ -382,15 +466,15 @@ def main():
         fig,
         ax1,
         ax2,
-        ylabel1="Heating (eV/cm²/source)",
-        ylabel2="Tritium Production (reactions/source)",
+        ylabel1="Heating (MeV/cm$^3$/s)",
+        ylabel2="Tritium Production (reactions/cm$^3$/s)",
         filename="heating_vs_tbr.png",
     )
 
     resultsLi90.get_cell_tally_tbr("breeder H3-production")
 
     ######## Out #######
-    plt.close()
+    plt.close("all")
     z_grid = outboard_mesh.z_grid[:-1]
     z_center = int(len(z_grid) / 2)
 
@@ -398,16 +482,65 @@ def main():
     Flux90 = np.sum(outboard_results90["flux"][:, :, z_center], axis=1)
     Tnat = np.sum(outboard_results_nat["(n,Xt)"][:, :, z_center], axis=1)
     Fluxnat = np.sum(outboard_results_nat["flux"][:, :, z_center], axis=1)
+
+    midplane_uncT90 = outboard_std_dev90["(n,Xt)"][:, :, z_center]
+    uncT90 = np.sqrt(np.sum(midplane_uncT90**2, axis=1))
+
+    midplane_uncFlux90 = outboard_std_dev90["flux"][:, :, z_center]
+    uncFlux90 = np.sqrt(np.sum(midplane_uncFlux90**2, axis=1))
+
+    midplane_uncTnat = outboard_std_dev_nat["(n,Xt)"][:, :, z_center]
+    uncTnat = np.sqrt(np.sum(midplane_uncTnat**2, axis=1))
+
+    midplane_uncFluxnat = outboard_std_dev_nat["flux"][:, :, z_center]
+    uncFluxnat = np.sqrt(np.sum(midplane_uncFluxnat**2, axis=1))
+
     fraction90 = T90 / Flux90
     fractionnat = Tnat / Fluxnat
-    r = outboard_mesh.r_grid[:-1]
 
-    plt.plot(r, fraction90, label="Li90")
-    plt.plot(r, fractionnat, label="Linat")
-    plt.ylabel("Tritium Production/Flux")
-    plt.xlabel("R (cm)")
+    uncFraction90 = fraction90 * np.sqrt(
+        (uncT90 / T90) ** 2 + (uncFlux90 / Flux90) ** 2
+    )
+    uncFractionnat = fractionnat * np.sqrt(
+        (uncTnat / Tnat) ** 2 + (uncFluxnat / Fluxnat) ** 2
+    )
+
+    r_grid = outboard_mesh.r_grid[:-1]
+    r = r_grid - r_grid[0]
+
+    plt.figure(figsize=(8, 6))
+    plt.errorbar(
+        r,
+        fraction90,
+        yerr=uncFraction90,
+        fmt="o",
+        ecolor="black",
+        capsize=5,
+        label="90% Enriched",
+        color="purple",
+        markersize=5,
+    )
+    plt.errorbar(
+        r,
+        fractionnat,
+        yerr=uncFractionnat,
+        fmt="o",
+        ecolor="black",
+        capsize=5,
+        label="Natural Lithium",
+        color="green",
+        markersize=5,
+    )
+    print(r)
+    print(fraction90)
+    print(fractionnat)
+    plt.ylabel("Ratio of Tritium Production to Neutron Flux \n (1/cm)")
+    plt.xlabel("Depth in Outboard Breeder(cm)")
+    plt.savefig("t_flux.png")
     plt.legend()
     plt.show()
+    plt.tight_layout()
+    plt.savefig("t_flux.png")
 
     resultsLi90.add_radial_profile_to_plot
 
@@ -419,7 +552,7 @@ def main():
         outboard_std_dev90["flux"],
         markertype="--",
         color="r",
-        label="Neutron Flux Li90",
+        label="Neutron Flux 90% Enriched",
     )
     resultsLi90.add_radial_profile_to_plot(
         ax2,
@@ -428,7 +561,7 @@ def main():
         outboard_std_dev90["(n,Xt)"],
         markertype="--",
         color="b",
-        label="Tritium Production Li90",
+        label="Tritium Production 90% Enriched",
     )
     resultsLinat.add_radial_profile_to_plot(
         ax1,
@@ -437,7 +570,7 @@ def main():
         outboard_std_dev_nat["flux"],
         markertype="-",
         color="r",
-        label="Neutron Flux LiNat",
+        label="Neutron Flux Natural Lithium",
     )
 
     resultsLinat.add_radial_profile_to_plot(
@@ -447,14 +580,14 @@ def main():
         outboard_std_dev_nat["(n,Xt)"],
         markertype="-",
         color="b",
-        label="Tritium Production LiNat",
+        label="Tritium Production Natural Lithium",
     )
     resultsLi90.finalize_dual_axis_plot(
         fig2,
         ax1,
         ax2,
-        ylabel1="Neutron Flux (neutrons/source)",
-        ylabel2="Tritium Production (reactions/source)",
+        ylabel1="Neutron Flux (n/cm²/s)",
+        ylabel2="Tritium Production (reactions/cm$^3$/s)",
         filename="outboard.png",
     )
     ########## in ############
@@ -604,8 +737,8 @@ def main():
         full_mesh_std_dev_nat["heating"],
         full_mesh_std_dev_nat["(n,Xt)"],
     )
-    ratios.append(ratio)
-    ratio_uncs.append(ratio_unc)
+    ratios.append(ratio * 10e-6)
+    ratio_uncs.append(ratio_unc * 10e-6)
 
     ratio, ratio_unc = resultsLi30.calculate_total_ratio(
         full_mesh_results30["heating"],
@@ -613,8 +746,8 @@ def main():
         full_mesh_std_dev30["heating"],
         full_mesh_std_dev30["(n,Xt)"],
     )
-    ratios.append(ratio)
-    ratio_uncs.append(ratio_unc)
+    ratios.append(ratio * 10e-6)
+    ratio_uncs.append(ratio_unc * 10e-6)
 
     ratio, ratio_unc = resultsLi60.calculate_total_ratio(
         full_mesh_results60["heating"],
@@ -622,8 +755,8 @@ def main():
         full_mesh_std_dev60["heating"],
         full_mesh_std_dev60["(n,Xt)"],
     )
-    ratios.append(ratio)
-    ratio_uncs.append(ratio_unc)
+    ratios.append(ratio * 10e-6)
+    ratio_uncs.append(ratio_unc * 10e-6)
 
     ratio, ratio_unc = resultsLi90.calculate_total_ratio(
         full_mesh_results90["heating"],
@@ -631,11 +764,11 @@ def main():
         full_mesh_std_dev90["heating"],
         full_mesh_std_dev90["(n,Xt)"],
     )
-    ratios.append(ratio)
-    ratio_uncs.append(ratio_unc)
-
-    enrichments = ["LiNat", "Li30", "Li60", "Li90"]
-    fig5, ax6 = plt.subplots()
+    ratios.append(ratio * 10e-6)
+    ratio_uncs.append(ratio_unc * 10e-6)
+    enrichments = [7.5, 30, 60, 90]
+    # enrichments = ["LiNat", "Li30", "Li60", "Li90"]
+    fig5, ax6 = plt.subplots(figsize=(8, 6))
     ax6.errorbar(
         enrichments,
         ratios,
@@ -645,8 +778,8 @@ def main():
         ecolor="black",
         capsize=7,
     )
-    ax6.set_xlabel("Enrichment")
-    ax6.set_ylabel("Ratio of Heating to Tritium Production")
+    ax6.set_xlabel("Enrichment (%)")
+    ax6.set_ylabel("Ratio of Heating to Tritium Production \n (MeV/cm²/reaction)")
     fig5.savefig("ratio.png")
     plt.show()
 
