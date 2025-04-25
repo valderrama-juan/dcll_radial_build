@@ -4,8 +4,23 @@ import matplotlib.pyplot as plt
 
 
 def make_mesh_to_vtk(statepoint_file, tally_name, filename):
+    """
+    Extracts mesh tally data from a statepoint file and writes it to a VTK file for visualization.
+
+    It reshapes the tally data according to the mesh dimensions and writes
+    each score (e.g., 'flux', 'heating') as a separate dataset in the VTK file.
+    Data is volume-normalized by default.
+
+    Aruguments:
+        statepoint_file (openmc.StatePoint) : The loaded OpenMC statepoint object
+            containing tally results.
+
+        tally_name (str) : The name of the mesh tally to extract.
+
+        filename (str) : Path to the output VTK file.
+    """
     tally = statepoint_file.get_tally(name=tally_name)
-    mesh = tally.filters[0].mesh
+    mesh = tally.find_filter(openmc.MeshFilter)
     scores = tally.scores
     datasets = {}
     for score in scores:
@@ -18,6 +33,23 @@ def make_mesh_to_vtk(statepoint_file, tally_name, filename):
 
 
 def estimate_source_stength_from_fw(statepoint):
+    """
+    Estimates the neutron source strength (neutrons/second) based on the heating
+    of the first wall and a target neutron wall loading (NWL).
+
+    Assumes the geometry is defined in 'model.xml' and includes a cell named "fw".
+    The first wall is modeled using toroidal surfaces (ZTorus), from which
+    the major and minor radii are extracted to compute the surface area.
+    Target NWL is assumed to be 1.5 MW/m^2.
+    Converts the heating tally (eV/neutron) to J/neutron using a fixed conversion factor.
+
+    Arguments:
+        statepoint (openmc.StatePoint) : An OpenMC statepoint object containing tally results,
+            specifically the 'fw heating' tally representing energy deposition in the first wall.
+
+    Returns:
+        source_strength (float) : Estimated neutron source strength in neutrons per second.
+    """
     model = openmc.Model.from_model_xml("model.xml")
     cells = model.geometry.get_all_cells()
 
@@ -50,9 +82,31 @@ def estimate_source_stength_from_fw(statepoint):
 
 
 def get_reshaped_data(statepoint, tally_name, source_strength):
+    """
+    Estimates the neutron source strength (neutrons/second) based on the heating
+    of the first wall and a target neutron wall loading (NWL).
+
+    Arguments:
+        statepoint (openmc.StatePoint) : An OpenMC statepoint object containing tally results
+
+        tally_name (str) : The name of the mesh tally to extract.
+
+        source_strength (float) : Estimated neutron source strength in neutrons per second,
+            found from estimate_source_strength_from_fw
+
+    Returns:
+        reshaped_data (dict) : Dictionary mapping each tally score (e.g., 'flux', 'heating')
+            to a 3D NumPy array representing the spatial distribution of that score across the mesh,
+            normalized by volume and source strength.
+
+        std_dev (dict) : Dictionary mapping the standard deviation for each tally score in reshaped_data
+            dictionary to a 3D NumPy array
+
+        mesh (openmc.RegularMesh) : The OpenMC mesh object corresponding to the tally given as an argument
+    """
     tally = statepoint.get_tally(name=tally_name)
     scores = tally.scores
-    mesh = tally.filters[0].mesh
+    mesh = tally.find_filter(openmc.MeshFilter)
     reshaped_data = {}
     std_dev = {}
     volumes = mesh.volumes.reshape(mesh.dimension)
@@ -76,7 +130,26 @@ def get_reshaped_data(statepoint, tally_name, source_strength):
 
 
 def get_energy_spectrum_with_lethargy(statepoint, tally_name):
+    """
+    Extracts neutron energy strectra at innermost and outermost radii of a cylindrical mesh.
+    Normalized by lethargy (u).
+
+    Arguments:
+        statepoint (openmc.StatePoint) : An OpenMC statepoint object containing tally results
+
+        tally_name (str) : The name of the mesh tally to extract.
+
+    Returns:
+        flux_inner (1D NumPy array) : Flux per unit lethargy at innermost radius on the
+            cylindrical mesh
+
+        flux_outer (1D NumPy array) : Flux per unit lethargy at outermost radius on the
+            cylindrical mesh
+
+        energy_bins (1D NumPy array) : energy bins from the energy filter on the tally
+    """
     tally = statepoint.get_tally(name=tally_name)
+    mesh = tally.find_filter(openmc.MeshFilter)
     energy_filter = tally.find_filter(openmc.EnergyFilter)
     energy_tuples = energy_filter.bins  # List of (E_low, E_high)
     energy_bins = np.array(
@@ -91,7 +164,7 @@ def get_energy_spectrum_with_lethargy(statepoint, tally_name):
     mean = tally.get_reshaped_data("mean")
     energy = mean[:, :, 0, 0]
     reshaped_energy = energy.reshape(
-        (9, 49, 1, 175)
+        (mesh.shape[0], mesh.shape[1], mesh.shape[2], len(energy_bins) - 1)
     )  # shape: (r, z, 1, energy)
 
     # Inner mesh: radial index 0
