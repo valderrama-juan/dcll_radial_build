@@ -1,6 +1,5 @@
 import openmc
 import numpy as np
-import matplotlib.pyplot as plt
 
 
 def make_mesh_to_vtk(statepoint_file, tally_name, filename):
@@ -184,3 +183,10 @@ def get_energy_spectrum_with_lethargy(statepoint, tally_name):
     flux_outer /= np.sum(flux_outer)
 
     return flux_inner, flux_outer, energy_bins
+
+
+def get_cell_tally_result(statepoint, tally_name):
+    cell_tally = statepoint.get_tally(name=tally_name)
+    result = cell_tally.mean[0][0][0]
+    std_dev = cell_tally.std_dev[0][0][0]
+    return result, std_dev
