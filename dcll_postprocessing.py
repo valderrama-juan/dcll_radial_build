@@ -19,7 +19,7 @@ def make_mesh_to_vtk(statepoint_file, tally_name, filename):
         filename (str) : Path to the output VTK file.
     """
     tally = statepoint_file.get_tally(name=tally_name)
-    mesh = tally.find_filter(openmc.MeshFilter)
+    mesh = tally.find_filter(openmc.MeshFilter).mesh
     scores = tally.scores
     datasets = {}
     for score in scores:
@@ -66,9 +66,7 @@ def estimate_source_stength_from_fw(statepoint):
     inner_surface = min(minor_radii) / 100  # meters
     major_radius = major_radius / 100  # meters
     fw_area = 4 * np.pi**2 * major_radius * inner_surface  # m^2
-    target_power = (
-        1.5 * 10**6 * fw_area
-    )  # Watts from target neutron wall loading
+    target_power = 1.5 * 10**6 * fw_area  # Watts from target neutron wall loading
     tally = statepoint.get_tally(name="fw heating")
     fw_heating = tally.mean[0][0][0]  # eV/neutron
     fw_heating = fw_heating * 10**-6  # Mev/neutron
@@ -96,36 +94,50 @@ def get_reshaped_data(statepoint, tally_name, source_strength):
     Returns:
         reshaped_data (dict) : Dictionary mapping each tally score (e.g., 'flux', 'heating')
             to a 3D NumPy array representing the spatial distribution of that score across the mesh,
-            normalized by volume and source strength.
+            normalized by volume and source strength, with standard deviaiton
+            Example:{
+                        'flux': {
+                            'mean': flux_array,
+                            'std_dev': flux_std_array
+                        },
+                        'heating': {
+                            'mean': heating_array,
+                            'std_dev': heating_std_array
+                        }
+                    }
 
-        std_dev (dict) : Dictionary mapping the standard deviation for each tally score in reshaped_data
-            dictionary to a 3D NumPy array
 
         mesh (openmc.RegularMesh) : The OpenMC mesh object corresponding to the tally given as an argument
     """
     tally = statepoint.get_tally(name=tally_name)
     scores = tally.scores
-    mesh = tally.find_filter(openmc.MeshFilter)
-    reshaped_data = {}
-    std_dev = {}
+    mesh = tally.find_filter(openmc.MeshFilter).mesh
+    reshaped_mean = {}
+    reshaped_std_dev = {}
     volumes = mesh.volumes.reshape(mesh.dimension)
     for score in scores:
         slice = tally.get_slice(scores=[score])
         data = slice.get_reshaped_data(expand_dims=True)
-        std_dev_data = slice.get_reshaped_data(
-            value="std_dev", expand_dims=True
-        )
+        std_dev_data = slice.get_reshaped_data(value="std_dev", expand_dims=True)
         if len(tally.filters) == 2:
             data = data.sum(axis=3)
             std_dev_data = std_dev_data.sum(axis=3)
 
-    data = data.squeeze(axis=(3, 4))
-    std_dev_data = std_dev_data.squeeze(axis=(3, 4))
+        data = data.squeeze(axis=(3, 4))
+        std_dev_data = std_dev_data.squeeze(axis=(3, 4))
 
-    reshaped_data[score] = data / volumes * source_strength
-    std_dev[score] = std_dev_data / volumes * source_strength
+        reshaped_mean[score] = data / volumes * source_strength
+        reshaped_std_dev[score] = std_dev_data / volumes * source_strength
 
-    return reshaped_data, std_dev, mesh
+    reshaped_data = {}
+
+    for score in scores:
+        reshaped_data[score] = {
+            "mean": reshaped_mean[score],
+            "std_dev": reshaped_std_dev[score],
+        }
+
+    return reshaped_data, mesh
 
 
 def get_energy_spectrum_with_lethargy(statepoint, tally_name):
@@ -151,9 +163,7 @@ def get_energy_spectrum_with_lethargy(statepoint, tally_name):
     mesh = tally.find_filter(openmc.MeshFilter)
     energy_filter = tally.find_filter(openmc.EnergyFilter)
     energy_tuples = energy_filter.bins  # List of (E_low, E_high)
-    energy_bins = np.array(
-        [t[0] for t in energy_tuples] + [energy_tuples[-1][1]]
-    )
+    energy_bins = np.array([t[0] for t in energy_tuples] + [energy_tuples[-1][1]])
 
     E_ref = 14.1e6
 
@@ -186,6 +196,19 @@ def get_energy_spectrum_with_lethargy(statepoint, tally_name):
 
 
 def get_cell_tally_result(statepoint, tally_name):
+    """
+    Extracts cell tally results from a statepoint file. Assumes one score.
+
+    Arguments:
+        statepoint (openmc.StatePoint) : An OpenMC statepoint object containing tally results
+
+        tally_name (str) : The name of the mesh tally to extract.
+
+    Returns:
+        result (float) : cell tally result
+
+        std_dev (float) : standard deviation of cell tally result
+    """
     cell_tally = statepoint.get_tally(name=tally_name)
     result = cell_tally.mean[0][0][0]
     std_dev = cell_tally.std_dev[0][0][0]

@@ -1,3 +1,271 @@
 import openmc
 import numpy as np
 import matplotlib.pyplot as plt
+
+
+def get_radial_distribution(reshaped_data, score, mesh):
+    """
+    Calculates radial distribution of tally results for a given score, summed over phi (toroidal) angles
+
+    Arguments:
+        reshaped_data (dict) : Dictionary mapping each tally score (e.g., 'flux', 'heating')
+            to a 3D NumPy array representing the spatial distribution of that score across the mesh,
+            normalized by volume and source strength, with standard deviaiton
+            Example:{
+                        'flux': {
+                            'mean': flux_array,
+                            'std_dev': flux_std_array
+                        },
+                        'heating': {
+                            'mean': heating_array,
+                            'std_dev': heating_std_array
+                        }
+                    }
+
+        score (str) : Score of interest
+
+        mesh (openmc.RegularMesh) : The OpenMC mesh object corresponding to the tally given as an argument
+
+    Returns:
+        radial_dist (dict) : radial distribution of tally results summed over phi, with standard deviations
+    """
+    z_grid = mesh.z_grid[:-1]
+    z_center = int(len(z_grid) / 2)
+    radial_dist_array = np.sum(
+        reshaped_data[score]["mean"][:, :, z_center], axis=1
+    )
+    midplane_std_dev = reshaped_data[score]["std_dev"][:, :, z_center]
+    std_dev = np.sqrt(np.sum(midplane_std_dev**2, axis=1))
+
+    radial_dist = {}
+    radial_dist["mean"] = radial_dist_array
+    radial_dist["std_dev"] = std_dev
+
+    return radial_dist
+
+
+def plot_heating_vs_tritum(
+    heating_results90_dict,
+    tritium_results90_dict,
+    heating_resultsNat_dict,
+    tritium_resultsNat_dict,
+    mesh,
+):
+    plt.rcParams["axes.labelsize"] = 24  # Set x and y labels font size
+    plt.rcParams["legend.fontsize"] = 18  # Set legend font size
+
+    fig, ax1 = plt.subplots(figsize=(8, 6))
+    ax2 = ax1.twinx()
+
+    start = 45
+    end = 85
+
+    r_grid = mesh.r_grid[:-1]
+    r = r_grid[start:end]
+    heating_results90 = heating_results90_dict["mean"][start:end] * 10**-6
+    tritium_results90 = tritium_results90_dict["mean"][start:end]
+    heating_std_dev90 = heating_results90_dict["std_dev"][start:end] * 10**-6
+    tritium_std_dev90 = tritium_results90_dict["std_dev"][start:end]
+
+    heating_resultsNat = heating_resultsNat_dict["mean"][start:end] * 10**-6
+    tritium_resultsNat = tritium_resultsNat_dict["mean"][start:end]
+    heating_std_devNat = heating_resultsNat_dict["std_dev"][start:end] * 10**-6
+    tritium_std_devNat = tritium_resultsNat_dict["std_dev"][start:end]
+
+    ax1.errorbar(
+        r,
+        heating_results90,
+        yerr=heating_std_dev90,
+        fmt="s",
+        label="Heating, 90% Enrichment",
+        color="orange",
+        ecolor="black",
+        capsize=4,
+        lw=1,
+    )
+
+    ax1.errorbar(
+        r,
+        heating_resultsNat,
+        yerr=heating_std_devNat,
+        fmt="o",
+        label="Heating, Natural Enrichment",
+        color="orange",
+        ecolor="black",
+        capsize=4,
+        lw=1,
+    )
+
+    ax2.errorbar(
+        r,
+        tritium_results90,
+        yerr=tritium_std_dev90,
+        fmt="s",
+        label="Tritium Production, 90% Enrichment",
+        color="b",
+        ecolor="black",
+        capsize=4,
+        lw=1,
+    )
+
+    ax2.errorbar(
+        r,
+        tritium_resultsNat,
+        yerr=tritium_std_devNat,
+        fmt="o",
+        label="Tritium Production, Natural Enrichment",
+        color="b",
+        ecolor="black",
+        capsize=4,
+        lw=1,
+    )
+
+    ax1.set_xlabel("Radius of Toroidal Model (cm)")
+    ax1.set_ylabel("Heating (MeV/cm$^3$/s)")
+    ax2.set_ylabel("Tritium Production (reactions/cm$^3$/s)")
+
+    ax1.tick_params(axis="y", labelsize=16)
+    ax2.tick_params(axis="y", labelsize=16)
+    ax2.ticklabel_format(style="sci", axis="y", scilimits=(0, 0))
+
+    fig.legend(bbox_to_anchor=(0.73, 1), ncol=2)
+
+    for xpos in [627, 677, 923, 973]:
+        ax1.axvline(
+            x=xpos, color="gray", linestyle="-", linewidth=1.5, alpha=0.7
+        )
+
+    plt.savefig("heating_and_tritium.png")
+    plt.subplots_adjust(right=0.7)
+    plt.show()
+
+
+def plot_flux_vs_tritum(
+    flux_results90_dict,
+    tritium_results90_dict,
+    flux_resultsNat_dict,
+    tritium_resultsNat_dict,
+    mesh,
+):
+
+    plt.rcParams["axes.labelsize"] = 24  # Set x and y labels font size
+    plt.rcParams["legend.fontsize"] = 18  # Set legend font sizefig
+
+    fig, ax1 = plt.subplots(figsize=(8, 6))
+    ax2 = ax1.twinx()
+
+    r_grid = mesh.r_grid[:-1]
+    r = r_grid - r_grid[0]
+
+    flux_results90 = flux_results90_dict["mean"]
+    tritium_results90 = tritium_results90_dict["mean"]
+    flux_std_dev90 = flux_results90_dict["std_dev"]
+    tritium_std_dev90 = tritium_results90_dict["std_dev"]
+
+    flux_resultsNat = flux_resultsNat_dict["mean"]
+    tritium_resultsNat = tritium_resultsNat_dict["mean"]
+    flux_std_devNat = flux_resultsNat_dict["std_dev"]
+    tritium_std_devNat = tritium_resultsNat_dict["std_dev"]
+
+    ax1.errorbar(
+        r,
+        flux_results90,
+        yerr=flux_std_dev90,
+        fmt="--",
+        label="Neutron Flux, 90% Enrichment",
+        color="r",
+        ecolor="black",
+        capsize=4,
+        lw=1,
+    )
+
+    ax1.errorbar(
+        r,
+        flux_resultsNat,
+        yerr=flux_std_devNat,
+        fmt="-",
+        label="Neutron Flux, Natural Enrichment",
+        color="r",
+        ecolor="black",
+        capsize=4,
+        lw=1,
+    )
+
+    ax2.errorbar(
+        r,
+        tritium_results90,
+        yerr=tritium_std_dev90,
+        fmt="--",
+        label="Tritium Production, 90% Enrichment",
+        color="b",
+        ecolor="black",
+        capsize=4,
+        lw=1,
+    )
+
+    ax2.errorbar(
+        r,
+        tritium_resultsNat,
+        yerr=tritium_std_devNat,
+        fmt="-",
+        label="Tritium Production, Natural Enrichment",
+        color="b",
+        ecolor="black",
+        capsize=4,
+        lw=1,
+    )
+
+    ax1.set_xlabel("Depth in Outboard Breeder (cm)")
+    ax1.set_ylabel("Neutron Flux (neutrons/cm$^2$/s)")
+    ax2.set_ylabel("Tritium Production (reactions/cm$^3$/s)")
+
+    ax1.tick_params(axis="y", labelsize=16)
+    ax2.tick_params(axis="y", labelsize=16)
+    ax2.ticklabel_format(style="sci", axis="y", scilimits=(0, 0))
+
+    fig.legend(bbox_to_anchor=(0.9, 1), ncol=2)
+
+    plt.savefig("flux_and_tritium.png")
+    plt.show()
+
+
+def plot_energy_spectrum(flux_inner, flux_outer, energy_bins):
+
+    plt.figure(figsize=(8, 6))
+    plt.stairs(flux_inner, energy_bins, label="Innermost Point", color="red")
+    plt.stairs(flux_outer, energy_bins, label="Outermost Point", color="blue")
+    plt.xlabel("Energy (eV)")
+    plt.ylabel("Flux per Unit Lethargy (a.u.)")
+    plt.yscale("log")
+    plt.xscale("log")
+    plt.grid(True, which="both", ls="--", alpha=0.5)
+    plt.xlim(1e2, None)
+    plt.legend()
+    plt.tight_layout()
+    plt.show()
+    plt.savefig("energy_spectra.png")
+
+
+def calculate_heating_to_tritium_ratio(heating_data_dict, tritium_data_dict):
+    total_heating = np.sum(heating_data_dict["mean"])
+    total_tritium = np.sum(tritium_data_dict["mean"])
+
+    total_heating_unc = np.sqrt(np.sum(heating_data_dict["std_dev"] ** 2))
+    total_tritium_unc = np.sqrt(np.sum(tritium_data_dict["std_dev"] ** 2))
+
+    ratio = total_heating / total_tritium
+
+    ratio_uncertainty = ratio * np.sqrt(
+        (total_heating_unc / total_heating) ** 2
+        + (total_tritium_unc / total_tritium) ** 2
+    )
+
+    return ratio, ratio_uncertainty
+
+
+def plot_heating_and_tritium_ratio(data90, data):
+    # argument, data dictionaries
+    # call ratio function for each enrichment
+    # plot
+
+    ratio10, unc90 = calculate_heating_to_tritium_ratio
