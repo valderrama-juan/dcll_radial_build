@@ -57,7 +57,7 @@ def plot_heating_vs_tritum(
     fig, ax1 = plt.subplots(figsize=(8, 6))
     ax2 = ax1.twinx()
 
-    start = 45
+    start = 46
     end = 85
 
     r_grid = mesh.r_grid[:-1]
@@ -76,48 +76,78 @@ def plot_heating_vs_tritum(
         r,
         heating_results90,
         yerr=heating_std_dev90,
-        fmt="s",
-        label="Heating, 90% Enrichment",
-        color="orange",
+        fmt="none",
+        # fmt="s",
+        # color="orange",
         ecolor="black",
         capsize=4,
-        lw=1,
+    )
+    ax1.step(
+        r,
+        heating_results90,
+        color="orange",
+        where="mid",
+        label="Heating, 90% Enrichment",
+        linestyle="--",
     )
 
     ax1.errorbar(
         r,
         heating_resultsNat,
         yerr=heating_std_devNat,
-        fmt="o",
-        label="Heating, Natural Enrichment",
-        color="orange",
+        fmt="none",
+        # fmt="o",
+        # color="orange",
         ecolor="black",
         capsize=4,
-        lw=1,
+    )
+    ax1.step(
+        r,
+        heating_resultsNat,
+        color="orange",
+        where="mid",
+        label="Heating, Natural Enrichment",
     )
 
     ax2.errorbar(
         r,
         tritium_results90,
         yerr=tritium_std_dev90,
-        fmt="s",
-        label="Tritium Production, 90% Enrichment",
-        color="b",
+        fmt="none",
+        # fmt="s",
+        # color="b",
         ecolor="black",
         capsize=4,
         lw=1,
+    )
+
+    ax2.step(
+        r,
+        tritium_results90,
+        color="b",
+        where="mid",
+        label="Tritium Production, 90% Enrichment",
+        linestyle="--",
     )
 
     ax2.errorbar(
         r,
         tritium_resultsNat,
         yerr=tritium_std_devNat,
-        fmt="o",
-        label="Tritium Production, Natural Enrichment",
-        color="b",
+        fmt="none",
+        # fmt="o",
+        # color="b",
         ecolor="black",
         capsize=4,
         lw=1,
+    )
+
+    ax2.step(
+        r,
+        tritium_resultsNat,
+        color="b",
+        where="mid",
+        label="Tritium Production, Natural Enrichment",
     )
 
     ax1.set_xlabel("Radius of Toroidal Model (cm)")
@@ -130,10 +160,13 @@ def plot_heating_vs_tritum(
 
     fig.legend(bbox_to_anchor=(0.73, 1), ncol=2)
 
-    for xpos in [627, 677, 923, 973]:
+    for xpos in [800]:
         ax1.axvline(
             x=xpos, color="gray", linestyle="-", linewidth=1.5, alpha=0.7
         )
+    ax1.axvspan(627, 677, facecolor="grey", alpha=0.3)
+    ax1.axvspan(923, 973, facecolor="grey", alpha=0.3)
+    ax1.axvspan(686, 914, facecolor="grey", alpha=0.15)
 
     plt.savefig("heating_and_tritium.png")
     plt.subplots_adjust(right=0.7)
@@ -229,18 +262,52 @@ def plot_flux_vs_tritum(
     plt.show()
 
 
-def plot_energy_spectrum(flux_inner, flux_outer, energy_bins):
+def plot_energy_spectrum(
+    flux_inner, flux_outer, flux_inner_nat, flux_outer_nat, energy_bins
+):
 
     plt.figure(figsize=(8, 6))
-    plt.stairs(flux_inner, energy_bins, label="Innermost Point", color="red")
-    plt.stairs(flux_outer, energy_bins, label="Outermost Point", color="blue")
+    plt.stairs(
+        flux_inner,
+        energy_bins,
+        label="Innermost Point 90% Enrichment",
+        color="red",
+        linestyle="--",
+        # fill=True,
+        # alpha=0.6,
+    )
+    plt.stairs(
+        flux_outer,
+        energy_bins,
+        label="Outermost Point 90% Enrichment",
+        color="blue",
+        linestyle="--",
+        # fill=True,
+        # alpha=0.6,
+    )
+    plt.stairs(
+        flux_inner_nat,
+        energy_bins,
+        label="Innermost Point Natural Enrichment",
+        color="red",
+        # fill=True,
+        # alpha=0.3,
+    )
+    plt.stairs(
+        flux_outer_nat,
+        energy_bins,
+        label="Outermost Point Natural Enrichment",
+        color="blue",
+        # fill=True,
+        # alpha=0.3,
+    )
     plt.xlabel("Energy (eV)")
     plt.ylabel("Flux per Unit Lethargy (a.u.)")
     plt.yscale("log")
     plt.xscale("log")
     plt.grid(True, which="both", ls="--", alpha=0.5)
-    plt.xlim(1e2, None)
     plt.legend()
+    plt.xlim(1, None)
     plt.tight_layout()
     plt.show()
     plt.savefig("energy_spectra.png")
@@ -263,9 +330,79 @@ def calculate_heating_to_tritium_ratio(heating_data_dict, tritium_data_dict):
     return ratio, ratio_uncertainty
 
 
-def plot_heating_and_tritium_ratio(data90, data):
+def plot_heating_and_tritium_ratio(data90, data60, data30, dataNat):
     # argument, data dictionaries
     # call ratio function for each enrichment
     # plot
 
-    ratio10, unc90 = calculate_heating_to_tritium_ratio
+    ratio90, unc90 = calculate_heating_to_tritium_ratio(
+        data90["heating"], data90["(n,Xt)"]
+    )
+    ratio60, unc60 = calculate_heating_to_tritium_ratio(
+        data60["heating"], data60["(n,Xt)"]
+    )
+    ratio30, unc30 = calculate_heating_to_tritium_ratio(
+        data30["heating"], data30["(n,Xt)"]
+    )
+    ratioNat, uncNat = calculate_heating_to_tritium_ratio(
+        dataNat["heating"], dataNat["(n,Xt)"]
+    )
+
+    ratios = [ratioNat, ratio30, ratio60, ratio90]
+    unc = [uncNat, unc30, unc60, unc90]
+
+    enrichments = [7.5, 30, 60, 90]
+
+    plt.rcParams["axes.labelsize"] = 24  # Set x and y labels font size
+    plt.rcParams["legend.fontsize"] = 18  # Set legend font size
+
+    fig, ax = plt.subplots(figsize=(8, 6))
+    ax.errorbar(
+        enrichments,
+        ratios,
+        yerr=unc,
+        fmt="o",
+        color="orange",
+        ecolor="black",
+        capsize=7,
+    )
+    ax.set_xlabel("Enrichment (%)")
+    ax.set_ylabel(
+        "Ratio of Heating to Tritium Production \n (MeV/cm²/reaction)"
+    )
+    fig.savefig("ratio.png")
+    plt.show()
+
+
+def plot_flux_and_tbr_ratio(
+    flux_results90_dict,
+    tritium_results90_dict,
+    flux_resultsNat_dict,
+    tritium_resultsNat_dict,
+    mesh,
+):
+
+    plt.rcParams["axes.labelsize"] = 24  # Set x and y labels font size
+    plt.rcParams["legend.fontsize"] = 18  # Set legend font sizefig
+
+    fig, ax1 = plt.subplots(figsize=(8, 6))
+    ax2 = ax1.twinx()
+
+    r_grid = mesh.r_grid[:-1]
+    r = r_grid - r_grid[0]
+
+    flux_results90 = flux_results90_dict["mean"]
+    tritium_results90 = tritium_results90_dict["mean"]
+    flux_std_dev90 = flux_results90_dict["std_dev"]
+    tritium_std_dev90 = tritium_results90_dict["std_dev"]
+
+    flux_resultsNat = flux_resultsNat_dict["mean"]
+    tritium_resultsNat = tritium_resultsNat_dict["mean"]
+    flux_std_devNat = flux_resultsNat_dict["std_dev"]
+    tritium_std_devNat = tritium_resultsNat_dict["std_dev"]
+
+    ratio90 = []
+
+    for index, position in enumerate(r):
+        print(index)
+        # ratio = tritium_results90[position]
