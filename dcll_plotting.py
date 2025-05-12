@@ -160,10 +160,6 @@ def plot_heating_vs_tritum(
 
     fig.legend(bbox_to_anchor=(0.73, 1), ncol=2)
 
-    for xpos in [800]:
-        ax1.axvline(
-            x=xpos, color="gray", linestyle="-", linewidth=1.5, alpha=0.7
-        )
     ax1.axvspan(627, 677, facecolor="grey", alpha=0.3)
     ax1.axvspan(923, 973, facecolor="grey", alpha=0.3)
     ax1.axvspan(686, 914, facecolor="grey", alpha=0.15)
