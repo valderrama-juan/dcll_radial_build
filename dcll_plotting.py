@@ -310,13 +310,89 @@ def plot_h3_spectrum(
         # fill=True,
         # alpha=0.3,
     )
+
     plt.xlabel("Energy (eV)")
     plt.ylabel("Tritium Production (reactions/cm$^3$/s)")
     plt.yscale("log")
     plt.xscale("log")
+
     plt.grid(True, which="both", ls="--", alpha=0.5)
     plt.legend()
     plt.xlim(1, None)
+    plt.tight_layout()
+    plt.show()
+
+
+def plot_h3_difference(
+    h3_inner, h3_outer, h3_inner_nat, h3_outer_nat, energy_bins
+):
+    plt.rcParams["axes.labelsize"] = 30  # Set x and y labels font size
+    plt.rcParams["legend.fontsize"] = 26  # Set legend font size
+    plt.figure(figsize=(8, 6))
+    h3_nat = h3_inner_nat - h3_outer_nat
+    h3_90 = h3_inner - h3_outer
+
+    plt.stairs(
+        h3_90,
+        energy_bins,
+        label="90% Enrichment",
+        color="green",
+        linestyle="-",
+        # fill=True,
+        # alpha=0.6,
+    )
+    plt.stairs(
+        h3_nat,
+        energy_bins,
+        label="Natural Enrichment",
+        color="cyan",
+        linestyle="-",
+        # fill=True,
+        # alpha=0.3,
+    )
+    plt.xlabel("Energy (eV)")
+    plt.ylabel("Tritium Production (reactions/cm$^3$/s)")
+    plt.grid(True, which="both", ls="--", alpha=0.5)
+    plt.xscale("log")
+    plt.axvline(14.1e6)
+    plt.legend()
+    plt.tight_layout()
+    plt.show()
+
+
+def plot_flux_difference(
+    flux_inner, flux_outer, flux_inner_nat, flux_outer_nat, energy_bins
+):
+    plt.rcParams["axes.labelsize"] = 30  # Set x and y labels font size
+    plt.rcParams["legend.fontsize"] = 26  # Set legend font size
+    plt.figure(figsize=(8, 6))
+    flux_nat = flux_inner_nat - flux_outer_nat
+    flux_90 = flux_inner - flux_outer
+
+    plt.stairs(
+        flux_90,
+        energy_bins,
+        label="90% Enrichment",
+        color="red",
+        linestyle="-",
+        # fill=True,
+        # alpha=0.6,
+    )
+    plt.stairs(
+        flux_nat,
+        energy_bins,
+        label="Natural Enrichment",
+        color="blue",
+        linestyle="--",
+        # fill=True,
+        # alpha=0.3,
+    )
+    plt.xlabel("Energy (eV)")
+    plt.ylabel("Flux")
+    plt.xscale("log")
+    plt.grid(True, which="both", ls="--", alpha=0.5)
+    plt.axvline(14.1e6)
+    plt.legend()
     plt.tight_layout()
     plt.show()
 

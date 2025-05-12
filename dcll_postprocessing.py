@@ -179,27 +179,36 @@ def get_energy_spectrum_with_lethargy(statepoint, tally_name):
 
     mean = tally.get_reshaped_data("mean")
     energy = mean[:, :, 0, 0]
+    std_dev = std_dev[:, :, 0, 0]
     reshaped_energy = energy.reshape(
         (mesh.shape[0], mesh.shape[1], mesh.shape[2], len(energy_bins) - 1)
     )  # shape: (r, z, 1, energy)
 
+    reshaped_std_dev = std_dev.reshape(
+        (mesh.shape[0], mesh.shape[1], mesh.shape[2], len(energy_bins) - 1)
+    )
+
     # Inner mesh: radial index 0
     inner_spectrum = reshaped_energy[0, :, 0, :]
-    inner_spectrum = inner_spectrum.mean(axis=0)
+    flux_inner = inner_spectrum.mean(axis=0) / lethargy_widths
+    inner_std_dev = reshaped_std_dev[0, :, 0, :]
+    inner_std_dev = (
+        np.sqrt(np.mean(inner_std_dev**2, axis=0)) / lethargy_widths
+    )
 
     # Outer mesh: radial index -1
     outer_spectrum = reshaped_energy[-1, :, 0, :]
-    outer_spectrum = outer_spectrum.mean(axis=0)
-
-    # Normalize by lethargy width
-    flux_inner = inner_spectrum / lethargy_widths
-    flux_outer = outer_spectrum / lethargy_widths
+    flux_outer = outer_spectrum.mean(axis=0) / lethargy_widths
+    outer_std_dev = reshaped_std_dev[-1, :, 0, :]
+    inner_std_dev = (
+        np.sqrt(np.mean(outer_std_dev**2, axis=0)) / lethargy_widths
+    )
 
     # Normalize to compare shape only
     # flux_inner /= np.sum(flux_inner)
     # flux_outer /= np.sum(flux_outer)
 
-    return flux_inner, flux_outer, energy_bins
+    return flux_inner, flux_outer, inner_std_dev, outer_std_dev, energy_bins
 
 
 def get_h3_spectrum(statepoint, tally_name, source_strength):
