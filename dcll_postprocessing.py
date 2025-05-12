@@ -66,7 +66,9 @@ def estimate_source_stength_from_fw(statepoint):
     inner_surface = min(minor_radii) / 100  # meters
     major_radius = major_radius / 100  # meters
     fw_area = 4 * np.pi**2 * major_radius * inner_surface  # m^2
-    target_power = 1.5 * 10**6 * fw_area  # Watts from target neutron wall loading
+    target_power = (
+        1.5 * 10**6 * fw_area
+    )  # Watts from target neutron wall loading
     tally = statepoint.get_tally(name="fw heating")
     fw_heating = tally.mean[0][0][0]  # eV/neutron
     fw_heating = fw_heating * 10**-6  # Mev/neutron
@@ -118,7 +120,9 @@ def get_reshaped_data(statepoint, tally_name, source_strength):
     for score in scores:
         slice = tally.get_slice(scores=[score])
         data = slice.get_reshaped_data(expand_dims=True)
-        std_dev_data = slice.get_reshaped_data(value="std_dev", expand_dims=True)
+        std_dev_data = slice.get_reshaped_data(
+            value="std_dev", expand_dims=True
+        )
         if len(tally.filters) == 2:
             data = data.sum(axis=3)
             std_dev_data = std_dev_data.sum(axis=3)
@@ -160,10 +164,13 @@ def get_energy_spectrum_with_lethargy(statepoint, tally_name):
         energy_bins (1D NumPy array) : energy bins from the energy filter on the tally
     """
     tally = statepoint.get_tally(name=tally_name)
+
     mesh = tally.find_filter(openmc.MeshFilter)
     energy_filter = tally.find_filter(openmc.EnergyFilter)
     energy_tuples = energy_filter.bins  # List of (E_low, E_high)
-    energy_bins = np.array([t[0] for t in energy_tuples] + [energy_tuples[-1][1]])
+    energy_bins = np.array(
+        [t[0] for t in energy_tuples] + [energy_tuples[-1][1]]
+    )
 
     E_ref = 14.1e6
 
@@ -189,10 +196,68 @@ def get_energy_spectrum_with_lethargy(statepoint, tally_name):
     flux_outer = outer_spectrum / lethargy_widths
 
     # Normalize to compare shape only
-    flux_inner /= np.sum(flux_inner)
-    flux_outer /= np.sum(flux_outer)
+    # flux_inner /= np.sum(flux_inner)
+    # flux_outer /= np.sum(flux_outer)
 
     return flux_inner, flux_outer, energy_bins
+
+
+def get_h3_spectrum(statepoint, tally_name, source_strength):
+    """
+    Extracts neutron energy strectra at innermost and outermost radii of a cylindrical mesh.
+    Normalized by lethargy (u).
+
+    Arguments:
+        statepoint (openmc.StatePoint) : An OpenMC statepoint object containing tally results
+
+        tally_name (str) : The name of the mesh tally to extract.
+
+    Returns:
+        h3_inner (1D NumPy array) : H3 production per unit lethargy at innermost radius on the
+            cylindrical mesh
+
+        he_outer (1D NumPy array) : H3 production per unit lethargy at outermost radius on the
+            cylindrical mesh
+
+        energy_bins (1D NumPy array) : energy bins from the energy filter on the tally
+    """
+    tally = statepoint.get_tally(name=tally_name)
+
+    mesh = tally.find_filter(openmc.MeshFilter).mesh
+    energy_filter = tally.find_filter(openmc.EnergyFilter)
+    energy_tuples = energy_filter.bins  # List of (E_low, E_high)
+    energy_bins = np.array(
+        [t[0] for t in energy_tuples] + [energy_tuples[-1][1]]
+    )
+
+    score_index = tally.scores.index("(n,Xt)")
+    volumes = mesh.volumes.reshape(mesh.dimension)
+
+    mesh = tally.find_filter(openmc.MeshFilter)
+    mean = tally.get_reshaped_data("mean")
+    energy = mean[:, :, 0, 0]
+    reshaped_energy = energy.reshape(
+        (
+            mesh.shape[0],
+            mesh.shape[1],
+            mesh.shape[2],
+            len(energy_bins) - 1,
+        )
+    )  # shape: (r, z, 1, energy)
+
+    # Inner mesh: radial index 0
+    h3_inner_spectrum = reshaped_energy[0, :, 0, :]
+    h3_inner = h3_inner_spectrum.mean(axis=0)
+
+    # Outer mesh: radial index -1
+    h3_outer_spectrum = reshaped_energy[-1, :, 0, :]
+    h3_outer = h3_outer_spectrum.mean(axis=0)
+
+    # Normalize to compare shape only
+    # h3_inner /= np.sum(h3_inner)
+    # h3_outer /= np.sum(h3_outer)
+
+    return h3_inner, h3_outer, energy_bins
 
 
 def get_cell_tally_result(statepoint, tally_name):

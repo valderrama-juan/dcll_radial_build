@@ -47,12 +47,10 @@ def get_radial_distribution(reshaped_data, score, mesh):
 def plot_heating_vs_tritum(
     heating_results90_dict,
     tritium_results90_dict,
-    heating_resultsNat_dict,
-    tritium_resultsNat_dict,
     mesh,
 ):
-    plt.rcParams["axes.labelsize"] = 24  # Set x and y labels font size
-    plt.rcParams["legend.fontsize"] = 18  # Set legend font size
+    plt.rcParams["axes.labelsize"] = 30  # Set x and y labels font size
+    plt.rcParams["legend.fontsize"] = 26  # Set legend font size
 
     fig, ax1 = plt.subplots(figsize=(8, 6))
     ax2 = ax1.twinx()
@@ -66,11 +64,6 @@ def plot_heating_vs_tritum(
     tritium_results90 = tritium_results90_dict["mean"][start:end]
     heating_std_dev90 = heating_results90_dict["std_dev"][start:end] * 10**-6
     tritium_std_dev90 = tritium_results90_dict["std_dev"][start:end]
-
-    heating_resultsNat = heating_resultsNat_dict["mean"][start:end] * 10**-6
-    tritium_resultsNat = tritium_resultsNat_dict["mean"][start:end]
-    heating_std_devNat = heating_resultsNat_dict["std_dev"][start:end] * 10**-6
-    tritium_std_devNat = tritium_resultsNat_dict["std_dev"][start:end]
 
     ax1.errorbar(
         r,
@@ -87,26 +80,9 @@ def plot_heating_vs_tritum(
         heating_results90,
         color="orange",
         where="mid",
-        label="Heating, 90% Enrichment",
-        linestyle="--",
-    )
-
-    ax1.errorbar(
-        r,
-        heating_resultsNat,
-        yerr=heating_std_devNat,
-        fmt="none",
-        # fmt="o",
-        # color="orange",
-        ecolor="black",
-        capsize=4,
-    )
-    ax1.step(
-        r,
-        heating_resultsNat,
-        color="orange",
-        where="mid",
-        label="Heating, Natural Enrichment",
+        label="Heating",
+        linestyle="-",
+        linewidth=2,
     )
 
     ax2.errorbar(
@@ -126,28 +102,9 @@ def plot_heating_vs_tritum(
         tritium_results90,
         color="b",
         where="mid",
-        label="Tritium Production, 90% Enrichment",
-        linestyle="--",
-    )
-
-    ax2.errorbar(
-        r,
-        tritium_resultsNat,
-        yerr=tritium_std_devNat,
-        fmt="none",
-        # fmt="o",
-        # color="b",
-        ecolor="black",
-        capsize=4,
-        lw=1,
-    )
-
-    ax2.step(
-        r,
-        tritium_resultsNat,
-        color="b",
-        where="mid",
-        label="Tritium Production, Natural Enrichment",
+        label="Tritium Production",
+        linestyle="-",
+        linewidth=2,
     )
 
     ax1.set_xlabel("Radius of Toroidal Model (cm)")
@@ -157,8 +114,9 @@ def plot_heating_vs_tritum(
     ax1.tick_params(axis="y", labelsize=16)
     ax2.tick_params(axis="y", labelsize=16)
     ax2.ticklabel_format(style="sci", axis="y", scilimits=(0, 0))
+    ax1.tick_params(axis="x", labelsize=20)
 
-    fig.legend(bbox_to_anchor=(0.73, 1), ncol=2)
+    fig.legend(bbox_to_anchor=(0.65, 1), ncol=2)
 
     ax1.axvspan(627, 677, facecolor="grey", alpha=0.3)
     ax1.axvspan(923, 973, facecolor="grey", alpha=0.3)
@@ -166,7 +124,6 @@ def plot_heating_vs_tritum(
 
     plt.savefig("heating_and_tritium.png")
     plt.subplots_adjust(right=0.7)
-    plt.show()
 
 
 def plot_flux_vs_tritum(
@@ -255,20 +212,20 @@ def plot_flux_vs_tritum(
     fig.legend(bbox_to_anchor=(0.9, 1), ncol=2)
 
     plt.savefig("flux_and_tritium.png")
-    plt.show()
 
 
 def plot_energy_spectrum(
     flux_inner, flux_outer, flux_inner_nat, flux_outer_nat, energy_bins
 ):
-
+    plt.rcParams["axes.labelsize"] = 30  # Set x and y labels font size
+    plt.rcParams["legend.fontsize"] = 26  # Set legend font size
     plt.figure(figsize=(8, 6))
     plt.stairs(
         flux_inner,
         energy_bins,
         label="Innermost Point 90% Enrichment",
         color="red",
-        linestyle="--",
+        linestyle="-",
         # fill=True,
         # alpha=0.6,
     )
@@ -277,7 +234,7 @@ def plot_energy_spectrum(
         energy_bins,
         label="Outermost Point 90% Enrichment",
         color="blue",
-        linestyle="--",
+        linestyle="-",
         # fill=True,
         # alpha=0.6,
     )
@@ -286,6 +243,7 @@ def plot_energy_spectrum(
         energy_bins,
         label="Innermost Point Natural Enrichment",
         color="red",
+        linestyle="--",
         # fill=True,
         # alpha=0.3,
     )
@@ -294,6 +252,7 @@ def plot_energy_spectrum(
         energy_bins,
         label="Outermost Point Natural Enrichment",
         color="blue",
+        linestyle="--",
         # fill=True,
         # alpha=0.3,
     )
@@ -306,7 +265,60 @@ def plot_energy_spectrum(
     plt.xlim(1, None)
     plt.tight_layout()
     plt.show()
-    plt.savefig("energy_spectra.png")
+    plt.savefig("h3_spectra.png")
+
+
+def plot_h3_spectrum(
+    h3_inner, h3_outer, h3_inner_nat, h3_outer_nat, energy_bins
+):
+    plt.rcParams["axes.labelsize"] = 30  # Set x and y labels font size
+    plt.rcParams["legend.fontsize"] = 26  # Set legend font size
+    plt.figure(figsize=(8, 6))
+    plt.stairs(
+        h3_inner,
+        energy_bins,
+        label="Innermost Point 90% Enrichment",
+        color="red",
+        linestyle="-",
+        # fill=True,
+        # alpha=0.6,
+    )
+    plt.stairs(
+        h3_outer,
+        energy_bins,
+        label="Outermost Point 90% Enrichment",
+        color="blue",
+        linestyle="-",
+        # fill=True,
+        # alpha=0.6,
+    )
+    plt.stairs(
+        h3_inner_nat,
+        energy_bins,
+        label="Innermost Point Natural Enrichment",
+        color="red",
+        linestyle="--",
+        # fill=True,
+        # alpha=0.3,
+    )
+    plt.stairs(
+        h3_outer_nat,
+        energy_bins,
+        label="Outermost Point Natural Enrichment",
+        color="blue",
+        linestyle="--",
+        # fill=True,
+        # alpha=0.3,
+    )
+    plt.xlabel("Energy (eV)")
+    plt.ylabel("Tritium Production (reactions/cm$^3$/s)")
+    plt.yscale("log")
+    plt.xscale("log")
+    plt.grid(True, which="both", ls="--", alpha=0.5)
+    plt.legend()
+    plt.xlim(1, None)
+    plt.tight_layout()
+    plt.show()
 
 
 def calculate_heating_to_tritium_ratio(heating_data_dict, tritium_data_dict):
@@ -351,9 +363,8 @@ def plot_heating_and_tritium_ratio(data90, data60, data30, dataNat):
 
     plt.rcParams["axes.labelsize"] = 24  # Set x and y labels font size
     plt.rcParams["legend.fontsize"] = 18  # Set legend font size
-
-    fig, ax = plt.subplots(figsize=(8, 6))
-    ax.errorbar(
+    plt.figure(figsize=(8, 6))
+    plt.errorbar(
         enrichments,
         ratios,
         yerr=unc,
@@ -362,12 +373,11 @@ def plot_heating_and_tritium_ratio(data90, data60, data30, dataNat):
         ecolor="black",
         capsize=7,
     )
-    ax.set_xlabel("Enrichment (%)")
-    ax.set_ylabel(
+    plt.set_xlabel("Enrichment (%)")
+    plt.set_ylabel(
         "Ratio of Heating to Tritium Production \n (MeV/cm²/reaction)"
     )
-    fig.savefig("ratio.png")
-    plt.show()
+    plt.savefig("ratio.png")
 
 
 def plot_flux_and_tbr_ratio(
