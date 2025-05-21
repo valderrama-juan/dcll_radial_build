@@ -18,6 +18,8 @@ class DCLLRadialBuild:
     def make_mesh_tally(self):
         """
         Creates a cylindrical structured mesh for toroidal geometry.
+
+        Mesh tally object appended to tally_list.
         """
 
         r_grid = np.linspace(0, 1200, 99)
@@ -36,6 +38,10 @@ class DCLLRadialBuild:
         self.tally_list.append(mesh_tally)
 
     def make_flux_mesh_tally(self):
+        """
+        Creates a thin cylindrical structured mesh for toroidal geometry.
+        For looking at radial distributions at z=0 (center)
+        """
         r_grid = np.linspace(0, 1200, 199)
         z_grid = np.linspace(-0.5, 0.5, 2)
         phi_grid = np.linspace(0, 2 * np.pi)
@@ -52,6 +58,14 @@ class DCLLRadialBuild:
         self.tally_list.append(flux_tally)
 
     def make_outboard_breeder_mesh_tally(self):
+        """
+        Creates thin structured cylindrical mesh at z=0 with edges that line up with the
+        inner and outer radius of the outboard breeder.
+
+        Includes VITAMIN-J-175 energy bins.
+
+        Mesh tally object appended to tally_list.
+        """
         cells = self.model.geometry.get_all_cells()
         target_cell_name = "breeder"
         breeder = None
@@ -83,7 +97,6 @@ class DCLLRadialBuild:
         self.outboard_breeder_filter = openmc.MeshFilter(flux_mesh)
 
         outboard_breeder_tally = openmc.Tally(name="outboard mesh tally")
-        # energy_bins = np.logspace(np.log10(1e-5), np.log10(19640000.0), num=21)
         energy_bins = openmc.mgxs.GROUP_STRUCTURES["VITAMIN-J-175"]
         energy_filter = openmc.EnergyFilter(energy_bins)
         outboard_breeder_tally.filters = [
@@ -95,6 +108,12 @@ class DCLLRadialBuild:
         self.tally_list.append(outboard_breeder_tally)
 
     def make_inboard_breeder_mesh_tally(self):
+        """
+        Creates thin structured cylindrical mesh at z=0 with edges that line up with the
+        inner and outer radius of the inboard breeder.
+
+        Mesh tally object appended to tally_list.
+        """
         cells = self.model.geometry.get_all_cells()
         target_cell_name = "breeder"
         breeder = None
@@ -131,6 +150,9 @@ class DCLLRadialBuild:
         self.tally_list.append(inboard_breeder_tally)
 
     def make_tallies(self):
+        """
+        Adds tallies to OpenMC model from the tally_list created by previous functions.
+        """
         self.model.tallies = self.tally_list
 
     def make_mesh_vtk(self):
@@ -177,14 +199,13 @@ def main():
         os.remove("statepoint.10.h5")
 
     model = DCLLRadialBuild("model.xml")
-    # model.make_mesh_tally()
-    # model.make_flux_mesh_tally()
+    model.make_mesh_tally()
+    model.make_flux_mesh_tally()
     model.make_outboard_breeder_mesh_tally()
-    # model.make_inboard_breeder_mesh_tally()
+    model.make_inboard_breeder_mesh_tally()
     model.make_tallies()
     model.define_settings()
     model.define_source()
-    # model.model.export_to_model_xml("model_full.xml")
     model.model.run(mpi_args=["mpiexec", "-n", "3"])
     os.rename("statepoint.1000.h5", "statepointPb157LiNat.1000.h5")
 
