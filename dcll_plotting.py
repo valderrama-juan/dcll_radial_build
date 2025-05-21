@@ -135,9 +135,9 @@ def plot_flux_vs_tritum(
 ):
 
     plt.rcParams["axes.labelsize"] = 24  # Set x and y labels font size
-    plt.rcParams["legend.fontsize"] = 18  # Set legend font sizefig
+    plt.rcParams["legend.fontsize"] = 16  # Set legend font sizefig
 
-    fig, ax1 = plt.subplots(figsize=(8, 6))
+    fig, ax1 = plt.subplots(figsize=(10, 7.5))
     ax2 = ax1.twinx()
 
     r_grid = mesh.r_grid[:-1]
@@ -161,8 +161,8 @@ def plot_flux_vs_tritum(
         label="Neutron Flux, 90% Enrichment",
         color="r",
         ecolor="black",
-        capsize=4,
-        lw=1,
+        capsize=5,
+        lw=2,
     )
 
     ax1.errorbar(
@@ -173,8 +173,8 @@ def plot_flux_vs_tritum(
         label="Neutron Flux, Natural Enrichment",
         color="r",
         ecolor="black",
-        capsize=4,
-        lw=1,
+        capsize=5,
+        lw=2,
     )
 
     ax2.errorbar(
@@ -185,8 +185,8 @@ def plot_flux_vs_tritum(
         label="Tritium Production, 90% Enrichment",
         color="b",
         ecolor="black",
-        capsize=4,
-        lw=1,
+        capsize=5,
+        lw=2,
     )
 
     ax2.errorbar(
@@ -197,67 +197,128 @@ def plot_flux_vs_tritum(
         label="Tritium Production, Natural Enrichment",
         color="b",
         ecolor="black",
-        capsize=4,
-        lw=1,
+        capsize=5,
+        lw=2,
     )
 
     ax1.set_xlabel("Depth in Outboard Breeder (cm)")
     ax1.set_ylabel("Neutron Flux (neutrons/cm$^2$/s)")
     ax2.set_ylabel("Tritium Production (reactions/cm$^3$/s)")
 
-    ax1.tick_params(axis="y", labelsize=16)
+    ax1.tick_params(axis="both", labelsize=16)
     ax2.tick_params(axis="y", labelsize=16)
     ax2.ticklabel_format(style="sci", axis="y", scilimits=(0, 0))
-
-    fig.legend(bbox_to_anchor=(0.9, 1), ncol=2)
+    fig.legend(
+        loc="upper right", bbox_to_anchor=(0.9, 0.965)
+    )  # bbox_to_anchor=(0.9, 1), ncol=2
 
     plt.savefig("flux_and_tritium.png")
+    plt.tight_layout()
+    plt.show()
 
 
 def plot_energy_spectrum(
-    flux_inner, flux_outer, flux_inner_nat, flux_outer_nat, energy_bins
+    flux_inner_dict_90,
+    flux_outer_dict_90,
+    flux_inner_dict_nat,
+    flux_outer_dict_nat,
+    energy_bins,
 ):
+    energy_mids = 0.5 * (energy_bins[:-1] + energy_bins[1:])
     plt.rcParams["axes.labelsize"] = 30  # Set x and y labels font size
     plt.rcParams["legend.fontsize"] = 26  # Set legend font size
-    plt.figure(figsize=(8, 6))
+    plt.figure(figsize=(13, 9))
+    # plt.stairs(
+    #     flux_inner_dict_90["mean"],
+    #     energy_bins,
+    #     label="Innermost Point 90% Enrichment",
+    #     color="red",
+    #     linestyle="-",
+    #     # fill=True,
+    #     # alpha=0.6,
+    # )
+    # plt.errorbar(
+    #     energy_mids,
+    #     flux_inner_dict_90["mean"],
+    #     flux_inner_dict_90["std_dev"],
+    #     fmt="none",
+    #     ecolor="black",
+    #     capsize=4,
+    # )
     plt.stairs(
-        flux_inner,
+        flux_outer_dict_90["mean"],
         energy_bins,
-        label="Innermost Point 90% Enrichment",
+        label="90% Enrichment",
         color="red",
         linestyle="-",
+        lw=1.5,
         # fill=True,
         # alpha=0.6,
     )
+    # plt.errorbar(
+    #     energy_mids,
+    #     flux_outer_dict_90["mean"],
+    #     flux_outer_dict_90["std_dev"],
+    #     fmt="none",
+    #     ecolor="black",
+    #     capsize=4,
+    # )
+    # plt.stairs(
+    #     flux_inner_dict_nat["mean"],
+    #     energy_bins,
+    #     label="Innermost Point Natural Enrichment",
+    #     color="red",
+    #     linestyle="-",
+    #     # fill=True,
+    #     # alpha=0.3,
+    # )
+    # plt.errorbar(
+    #     energy_mids,
+    #     flux_inner_dict_nat["mean"],
+    #     flux_inner_dict_nat["std_dev"],
+    #     fmt="none",
+    #     ecolor="black",
+    #     capsize=4,
+    # )
     plt.stairs(
-        flux_outer,
+        flux_outer_dict_nat["mean"],
         energy_bins,
-        label="Outermost Point 90% Enrichment",
-        color="blue",
+        label="Natural Enrichment",
+        color="green",
         linestyle="-",
-        # fill=True,
-        # alpha=0.6,
-    )
-    plt.stairs(
-        flux_inner_nat,
-        energy_bins,
-        label="Innermost Point Natural Enrichment",
-        color="red",
-        linestyle="--",
+        lw=1.5,
         # fill=True,
         # alpha=0.3,
     )
-    plt.stairs(
-        flux_outer_nat,
-        energy_bins,
-        label="Outermost Point Natural Enrichment",
-        color="blue",
-        linestyle="--",
-        # fill=True,
-        # alpha=0.3,
-    )
+    # plt.errorbar(
+    #     energy_mids,
+    #     flux_outer_dict_nat["mean"],
+    #     flux_outer_dict_nat["std_dev"],
+    #     fmt="none",
+    #     ecolor="black",
+    #     capsize=4,
+    # )
+    # plt.stairs(
+    #     flux_inner_dict_90["mean"] / flux_outer_dict_90["mean"],
+    #     energy_bins,
+    #     label="90% Inner/Outer",
+    #     color="blue",
+    #     linestyle="-",
+    #     # fill=True,
+    #     # alpha=0.3,
+    # )
+    # plt.stairs(
+    #     flux_inner_dict_nat["mean"] / flux_outer_dict_nat["mean"],
+    #     energy_bins,
+    #     label="Natural Inner/Outer",
+    #     color="red",
+    #     linestyle="-",
+    #     # fill=True,
+    #     # alpha=0.3,
+    # )
+
     plt.xlabel("Energy (eV)")
-    plt.ylabel("Flux per Unit Lethargy (a.u.)")
+    plt.ylabel("Normalized Flux per Unit Lethargy")
     plt.yscale("log")
     plt.xscale("log")
     plt.grid(True, which="both", ls="--", alpha=0.5)
@@ -268,49 +329,71 @@ def plot_energy_spectrum(
     plt.savefig("h3_spectra.png")
 
 
+def plot_integral_hist(flux, energy):
+    plt.stairs(flux, energy)
+    plt.show()
+
+
 def plot_h3_spectrum(
     h3_inner, h3_outer, h3_inner_nat, h3_outer_nat, energy_bins
 ):
     plt.rcParams["axes.labelsize"] = 30  # Set x and y labels font size
     plt.rcParams["legend.fontsize"] = 26  # Set legend font size
     plt.figure(figsize=(8, 6))
+    # plt.stairs(
+    #     h3_inner,
+    #     energy_bins,
+    #     label="Innermost Point 90% Enrichment",
+    #     color="red",
+    #     linestyle="-",
+    #     # fill=True,
+    #     # alpha=0.6,
+    # )
+    # plt.stairs(
+    #     h3_outer,
+    #     energy_bins,
+    #     label="Outermost Point 90% Enrichment",
+    #     color="blue",
+    #     linestyle="-",
+    #     # fill=True,
+    #     # alpha=0.6,
+    # )
+    # plt.stairs(
+    #     h3_inner_nat,
+    #     energy_bins,
+    #     label="Innermost Point Natural Enrichment",
+    #     color="red",
+    #     linestyle="--",
+    #     # fill=True,
+    #     # alpha=0.3,
+    # )
+    # plt.stairs(
+    #     h3_outer_nat,
+    #     energy_bins,
+    #     label="Outermost Point Natural Enrichment",
+    #     color="blue",
+    #     linestyle="--",
+    #     # fill=True,
+    #     # alpha=0.3,
+    # )
     plt.stairs(
-        h3_inner,
+        h3_inner_nat / h3_outer_nat,
         energy_bins,
-        label="Innermost Point 90% Enrichment",
+        label="Natural Inner/Outer",
         color="red",
         linestyle="-",
         # fill=True,
         # alpha=0.6,
     )
     plt.stairs(
-        h3_outer,
+        h3_inner / h3_outer,
         energy_bins,
-        label="Outermost Point 90% Enrichment",
+        label="90% Inner/Outer",
         color="blue",
         linestyle="-",
         # fill=True,
         # alpha=0.6,
     )
-    plt.stairs(
-        h3_inner_nat,
-        energy_bins,
-        label="Innermost Point Natural Enrichment",
-        color="red",
-        linestyle="--",
-        # fill=True,
-        # alpha=0.3,
-    )
-    plt.stairs(
-        h3_outer_nat,
-        energy_bins,
-        label="Outermost Point Natural Enrichment",
-        color="blue",
-        linestyle="--",
-        # fill=True,
-        # alpha=0.3,
-    )
-
     plt.xlabel("Energy (eV)")
     plt.ylabel("Tritium Production (reactions/cm$^3$/s)")
     plt.yscale("log")
@@ -361,13 +444,17 @@ def plot_h3_difference(
 
 
 def plot_flux_difference(
-    flux_inner, flux_outer, flux_inner_nat, flux_outer_nat, energy_bins
+    flux_inner_dict_90,
+    flux_outer_dict_90,
+    flux_inner_dict_nat,
+    flux_outer_dict_nat,
+    energy_bins,
 ):
     plt.rcParams["axes.labelsize"] = 30  # Set x and y labels font size
     plt.rcParams["legend.fontsize"] = 26  # Set legend font size
     plt.figure(figsize=(8, 6))
-    flux_nat = flux_inner_nat - flux_outer_nat
-    flux_90 = flux_inner - flux_outer
+    flux_nat = flux_inner_dict_nat["mean"] - flux_outer_dict_nat["mean"]
+    flux_90 = flux_inner_dict_90["mean"] - flux_outer_dict_90["mean"]
 
     plt.stairs(
         flux_90,
@@ -464,11 +551,9 @@ def plot_flux_and_tbr_ratio(
     mesh,
 ):
 
-    plt.rcParams["axes.labelsize"] = 24  # Set x and y labels font size
-    plt.rcParams["legend.fontsize"] = 18  # Set legend font sizefig
-
-    fig, ax1 = plt.subplots(figsize=(8, 6))
-    ax2 = ax1.twinx()
+    plt.rcParams["axes.labelsize"] = 20  # Set x and y labels font size
+    plt.rcParams["legend.fontsize"] = 16  # Set legend font sizefig
+    plt.figure(figsize=(8, 6))
 
     r_grid = mesh.r_grid[:-1]
     r = r_grid - r_grid[0]
@@ -483,8 +568,46 @@ def plot_flux_and_tbr_ratio(
     flux_std_devNat = flux_resultsNat_dict["std_dev"]
     tritium_std_devNat = tritium_resultsNat_dict["std_dev"]
 
-    ratio90 = []
+    ratio90 = tritium_results90 / flux_results90
 
-    for index, position in enumerate(r):
-        print(index)
-        # ratio = tritium_results90[position]
+    std_dev_90 = ratio90 * np.sqrt(
+        (tritium_std_dev90 / tritium_results90) ** 2
+        + (flux_std_dev90 / flux_results90) ** 2
+    )
+
+    ratioNat = tritium_resultsNat / flux_resultsNat
+
+    std_dev_Nat = ratioNat * np.sqrt(
+        (tritium_std_devNat / tritium_resultsNat) ** 2
+        + (flux_std_devNat / flux_resultsNat) ** 2
+    )
+
+    plt.errorbar(
+        r,
+        ratio90,
+        std_dev_90,
+        fmt="o",
+        color="purple",
+        ecolor="black",
+        capsize=5,
+        markersize=5,
+        label="90% Enriched Lithium",
+    )
+
+    plt.errorbar(
+        r,
+        ratioNat,
+        std_dev_Nat,
+        fmt="o",
+        color="green",
+        ecolor="black",
+        capsize=5,
+        markersize=5,
+        label="Natural Lithium",
+    )
+
+    plt.ylabel("Ratio of Tritium Production to \n Neutron Flux (1/cm)")
+    plt.xlabel("Depth in Outboard Breeder (cm)")
+    plt.legend()
+    plt.tick_params(axis="both", labelsize=14)
+    plt.show()

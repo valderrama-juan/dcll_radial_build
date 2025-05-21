@@ -83,6 +83,7 @@ class DCLLRadialBuild:
         self.outboard_breeder_filter = openmc.MeshFilter(flux_mesh)
 
         outboard_breeder_tally = openmc.Tally(name="outboard mesh tally")
+        # energy_bins = np.logspace(np.log10(1e-5), np.log10(19640000.0), num=21)
         energy_bins = openmc.mgxs.GROUP_STRUCTURES["VITAMIN-J-175"]
         energy_filter = openmc.EnergyFilter(energy_bins)
         outboard_breeder_tally.filters = [
@@ -147,7 +148,7 @@ class DCLLRadialBuild:
         """
         settings = openmc.Settings()
         settings.particles = 100000
-        settings.batches = 10
+        settings.batches = 1000
         settings.run_mode = "fixed source"
         self.model.settings = settings
 
@@ -176,16 +177,16 @@ def main():
         os.remove("statepoint.10.h5")
 
     model = DCLLRadialBuild("model.xml")
-    model.make_mesh_tally()
+    # model.make_mesh_tally()
     # model.make_flux_mesh_tally()
     model.make_outboard_breeder_mesh_tally()
-    model.make_inboard_breeder_mesh_tally()
+    # model.make_inboard_breeder_mesh_tally()
     model.make_tallies()
     model.define_settings()
     model.define_source()
     # model.model.export_to_model_xml("model_full.xml")
-    model.model.run()
-    os.rename("statepoint.10.h5", "statepointPb157Li90.10.h5")
+    model.model.run(mpi_args=["mpiexec", "-n", "3"])
+    os.rename("statepoint.1000.h5", "statepointPb157LiNat.1000.h5")
 
 
 if __name__ == "__main__":

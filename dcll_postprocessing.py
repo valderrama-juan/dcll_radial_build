@@ -178,6 +178,7 @@ def get_energy_spectrum_with_lethargy(statepoint, tally_name):
     lethargy_widths = np.diff(lethargy_edges)
 
     mean = tally.get_reshaped_data("mean")
+    std_dev = tally.get_reshaped_data("std_dev")
     energy = mean[:, :, 0, 0]
     std_dev = std_dev[:, :, 0, 0]
     reshaped_energy = energy.reshape(
@@ -200,15 +201,60 @@ def get_energy_spectrum_with_lethargy(statepoint, tally_name):
     outer_spectrum = reshaped_energy[-1, :, 0, :]
     flux_outer = outer_spectrum.mean(axis=0) / lethargy_widths
     outer_std_dev = reshaped_std_dev[-1, :, 0, :]
-    inner_std_dev = (
+    outer_std_dev = (
         np.sqrt(np.mean(outer_std_dev**2, axis=0)) / lethargy_widths
     )
 
-    # Normalize to compare shape only
-    # flux_inner /= np.sum(flux_inner)
-    # flux_outer /= np.sum(flux_outer)
+    flux_inner_normalized = flux_inner / np.sum(flux_inner)
+    flux_outer_normalized = flux_outer / np.sum(flux_outer)
 
-    return flux_inner, flux_outer, inner_std_dev, outer_std_dev, energy_bins
+    inner_std_dev_sum = np.sqrt(np.sum(inner_std_dev**2))
+    outer_std_dev_sum = np.sqrt(np.sum(outer_std_dev**2))
+
+    inner_std_dev_normalized = flux_inner_normalized * np.sqrt(
+        np.where(flux_inner > 0, (inner_std_dev / flux_inner), 0) ** 2
+        + (inner_std_dev_sum / np.sum(flux_inner)) ** 2
+    )
+
+    outer_std_dev_normalized = flux_outer_normalized * np.sqrt(
+        np.where(flux_outer > 0, (outer_std_dev / flux_outer), 0) ** 2
+        + (outer_std_dev_sum / np.sum(flux_outer) ** 2)
+    )
+
+    flux_inner_dict = {}
+    flux_inner_dict["mean"] = flux_inner_normalized
+    flux_inner_dict["std_dev"] = inner_std_dev_normalized
+
+    flux_outer_dict = {}
+    flux_outer_dict["mean"] = flux_outer_normalized
+    flux_outer_dict["std_dev"] = outer_std_dev_normalized
+
+    print(energy_bins[0])
+    print(energy_bins[-1])
+
+    return flux_inner_dict, flux_outer_dict, energy_bins
+
+
+def integrate_hist(flux_inner_dict, flux_outer_dict, energy_bins):
+    thermal_flux = 0
+    epithermal_flux = 0
+    fast_flux = 0
+    for i in range(len(energy_bins) - 1):
+        low_edge = energy_bins[i]
+        width = energy_bins[i + 1] - low_edge
+        height = flux_inner_dict["mean"][i]
+
+        if low_edge < 0.1:
+            thermal_flux += width * height
+        elif low_edge < 1:
+            epithermal_flux += width * height
+        else:
+            fast_flux += width * height
+
+    flux = [thermal_flux, epithermal_flux, fast_flux]
+    print(flux)
+    energy = [0, 0.1, 1, 1e8]
+    return flux, energy
 
 
 def get_h3_spectrum(statepoint, tally_name, source_strength):

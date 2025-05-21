@@ -2,6 +2,10 @@ import openmc
 from radial_build_tools import ToroidalModel, RadialBuildPlot
 from dcll_materials import mix_material_data
 import argparse
+import dcll_materials
+
+
+dcll_materials.main()
 
 
 def make_build_dict():
