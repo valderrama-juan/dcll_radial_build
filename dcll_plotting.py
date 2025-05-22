@@ -1,6 +1,7 @@
 import openmc
 import numpy as np
 import matplotlib.pyplot as plt
+import json
 
 
 def get_radial_distribution(reshaped_data, score, mesh):
@@ -44,30 +45,26 @@ def get_radial_distribution(reshaped_data, score, mesh):
     return radial_dist
 
 
-def plot_heating_vs_tritum(
-    heating_results90_dict,
-    tritium_results90_dict,
-    mesh,
-):
+def plot_heating_vs_tritum(mesh):
+    with open("data.json", "r") as data:
+        data = json.load(data)
+
+    heating_90 = data["fullmesh_heating_90"]["mean"]
+    heating_std_dev90 = data["fullmesh_heating_90"]["std_dev"]
+    tritium_90 = data["fullmesh_tritium_90"]["mean"]
+    tritium_std_dev90 = data["fullmesh_tritium_90"]["std_dev"]
+
     plt.rcParams["axes.labelsize"] = 30  # Set x and y labels font size
     plt.rcParams["legend.fontsize"] = 26  # Set legend font size
 
     fig, ax1 = plt.subplots(figsize=(8, 6))
     ax2 = ax1.twinx()
 
-    start = 46
-    end = 85
-
-    r_grid = mesh.r_grid[:-1]
-    r = r_grid[start:end]
-    heating_results90 = heating_results90_dict["mean"][start:end] * 10**-6
-    tritium_results90 = tritium_results90_dict["mean"][start:end]
-    heating_std_dev90 = heating_results90_dict["std_dev"][start:end] * 10**-6
-    tritium_std_dev90 = tritium_results90_dict["std_dev"][start:end]
+    r = mesh.r_grid[:-1]
 
     ax1.errorbar(
         r,
-        heating_results90,
+        heating_90,
         yerr=heating_std_dev90,
         fmt="none",
         # fmt="s",
@@ -77,7 +74,7 @@ def plot_heating_vs_tritum(
     )
     ax1.step(
         r,
-        heating_results90,
+        heating_90,
         color="orange",
         where="mid",
         label="Heating",
@@ -87,7 +84,7 @@ def plot_heating_vs_tritum(
 
     ax2.errorbar(
         r,
-        tritium_results90,
+        tritium_90,
         yerr=tritium_std_dev90,
         fmt="none",
         # fmt="s",
@@ -99,7 +96,7 @@ def plot_heating_vs_tritum(
 
     ax2.step(
         r,
-        tritium_results90,
+        tritium_90,
         color="b",
         where="mid",
         label="Tritium Production",
@@ -122,8 +119,11 @@ def plot_heating_vs_tritum(
     ax1.axvspan(923, 973, facecolor="grey", alpha=0.3)
     ax1.axvspan(686, 914, facecolor="grey", alpha=0.15)
 
+    ax1.set_xlim(500, 1100)
+
     plt.savefig("heating_and_tritium.png")
     plt.subplots_adjust(right=0.7)
+    plt.show()
 
 
 def plot_flux_vs_tritum(
@@ -329,11 +329,6 @@ def plot_energy_spectrum(
     plt.savefig("h3_spectra.png")
 
 
-def plot_integral_hist(flux, energy):
-    plt.stairs(flux, energy)
-    plt.show()
-
-
 def plot_h3_spectrum(
     h3_inner, h3_outer, h3_inner_nat, h3_outer_nat, energy_bins
 ):
@@ -402,84 +397,6 @@ def plot_h3_spectrum(
     plt.grid(True, which="both", ls="--", alpha=0.5)
     plt.legend()
     plt.xlim(1, None)
-    plt.tight_layout()
-    plt.show()
-
-
-def plot_h3_difference(
-    h3_inner, h3_outer, h3_inner_nat, h3_outer_nat, energy_bins
-):
-    plt.rcParams["axes.labelsize"] = 30  # Set x and y labels font size
-    plt.rcParams["legend.fontsize"] = 26  # Set legend font size
-    plt.figure(figsize=(8, 6))
-    h3_nat = h3_inner_nat - h3_outer_nat
-    h3_90 = h3_inner - h3_outer
-
-    plt.stairs(
-        h3_90,
-        energy_bins,
-        label="90% Enrichment",
-        color="green",
-        linestyle="-",
-        # fill=True,
-        # alpha=0.6,
-    )
-    plt.stairs(
-        h3_nat,
-        energy_bins,
-        label="Natural Enrichment",
-        color="cyan",
-        linestyle="-",
-        # fill=True,
-        # alpha=0.3,
-    )
-    plt.xlabel("Energy (eV)")
-    plt.ylabel("Tritium Production (reactions/cm$^3$/s)")
-    plt.grid(True, which="both", ls="--", alpha=0.5)
-    plt.xscale("log")
-    plt.axvline(14.1e6)
-    plt.legend()
-    plt.tight_layout()
-    plt.show()
-
-
-def plot_flux_difference(
-    flux_inner_dict_90,
-    flux_outer_dict_90,
-    flux_inner_dict_nat,
-    flux_outer_dict_nat,
-    energy_bins,
-):
-    plt.rcParams["axes.labelsize"] = 30  # Set x and y labels font size
-    plt.rcParams["legend.fontsize"] = 26  # Set legend font size
-    plt.figure(figsize=(8, 6))
-    flux_nat = flux_inner_dict_nat["mean"] - flux_outer_dict_nat["mean"]
-    flux_90 = flux_inner_dict_90["mean"] - flux_outer_dict_90["mean"]
-
-    plt.stairs(
-        flux_90,
-        energy_bins,
-        label="90% Enrichment",
-        color="red",
-        linestyle="-",
-        # fill=True,
-        # alpha=0.6,
-    )
-    plt.stairs(
-        flux_nat,
-        energy_bins,
-        label="Natural Enrichment",
-        color="blue",
-        linestyle="--",
-        # fill=True,
-        # alpha=0.3,
-    )
-    plt.xlabel("Energy (eV)")
-    plt.ylabel("Flux")
-    plt.xscale("log")
-    plt.grid(True, which="both", ls="--", alpha=0.5)
-    plt.axvline(14.1e6)
-    plt.legend()
     plt.tight_layout()
     plt.show()
 

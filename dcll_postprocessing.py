@@ -144,6 +144,74 @@ def get_reshaped_data(statepoint, tally_name, source_strength):
     return reshaped_data, mesh
 
 
+def get_radial_distribution(statepoint, tally_name, score, source_strength):
+    """
+    Calculates radial distribution of tally results for a given score, summed over phi (toroidal) angles
+
+    Arguments:
+        reshaped_data (dict) : Dictionary mapping each tally score (e.g., 'flux', 'heating')
+            to a 3D NumPy array representing the spatial distribution of that score across the mesh,
+            normalized by volume and source strength, with standard deviaiton
+            Example:{
+                        'flux': {
+                            'mean': flux_array,
+                            'std_dev': flux_std_array
+                        },
+                        'heating': {
+                            'mean': heating_array,
+                            'std_dev': heating_std_array
+                        }
+                    }
+
+        score (str) : Score of interest
+
+        mesh (openmc.RegularMesh) : The OpenMC mesh object corresponding to the tally given as an argument
+
+    Returns:
+        radial_dist (dict) : radial distribution of tally results summed over phi, with standard deviations
+    """
+    reshaped_data, mesh = get_reshaped_data(
+        statepoint, tally_name, source_strength
+    )
+    z_grid = mesh.z_grid[:-1]
+    z_center = int(len(z_grid) / 2)
+    radial_dist_array = np.sum(
+        reshaped_data[score]["mean"][:, :, z_center], axis=1
+    )
+    midplane_std_dev = reshaped_data[score]["std_dev"][:, :, z_center]
+    std_dev = np.sqrt(np.sum(midplane_std_dev**2, axis=1))
+
+    radial_dist = {
+        "mean": radial_dist_array,
+        "std_dev": std_dev,
+    }
+
+    return radial_dist
+
+
+def get_global_heating_and_tritium(statepoint, source_strength):
+    data, mesh = get_reshaped_data(
+        statepoint, "full mesh tally", source_strength
+    )
+    heating_mean = np.sum(data["heating"]["mean"])
+    heating_std_dev = np.sqrt(np.sum(data["heating"]["std_dev"] ** 2))
+
+    global_heating = {
+        "mean": heating_mean,
+        "std_dev": heating_std_dev,
+    }
+
+    tritium_mean = np.sum(data["heating"]["mean"])
+    tritium_std_dev = np.sqrt(np.sum(data["heating"]["std_dev"] ** 2))
+
+    global_tritium = {
+        "mean": tritium_mean,
+        "std_dev": tritium_std_dev,
+    }
+
+    return global_heating, global_tritium
+
+
 def get_energy_spectrum_with_lethargy(statepoint, tally_name):
     """
     Extracts neutron energy strectra at innermost and outermost radii of a cylindrical mesh.
@@ -229,32 +297,7 @@ def get_energy_spectrum_with_lethargy(statepoint, tally_name):
     flux_outer_dict["mean"] = flux_outer_normalized
     flux_outer_dict["std_dev"] = outer_std_dev_normalized
 
-    print(energy_bins[0])
-    print(energy_bins[-1])
-
     return flux_inner_dict, flux_outer_dict, energy_bins
-
-
-def integrate_hist(flux_inner_dict, flux_outer_dict, energy_bins):
-    thermal_flux = 0
-    epithermal_flux = 0
-    fast_flux = 0
-    for i in range(len(energy_bins) - 1):
-        low_edge = energy_bins[i]
-        width = energy_bins[i + 1] - low_edge
-        height = flux_inner_dict["mean"][i]
-
-        if low_edge < 0.1:
-            thermal_flux += width * height
-        elif low_edge < 1:
-            epithermal_flux += width * height
-        else:
-            fast_flux += width * height
-
-    flux = [thermal_flux, epithermal_flux, fast_flux]
-    print(flux)
-    energy = [0, 0.1, 1, 1e8]
-    return flux, energy
 
 
 def get_h3_spectrum(statepoint, tally_name, source_strength):
