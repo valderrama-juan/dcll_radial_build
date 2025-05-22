@@ -5,9 +5,6 @@ import argparse
 import dcll_materials
 
 
-dcll_materials.main()
-
-
 def make_build_dict():
     """
     Returns a build dictionary for use with radial_build_tools, includes material name,

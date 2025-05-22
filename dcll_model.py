@@ -6,9 +6,6 @@ import os
 import dcll_radial_build
 
 
-dcll_radial_build.main()
-
-
 class DCLLRadialBuild:
     def __init__(self, model_path):
         self.model = openmc.Model.from_model_xml(model_path)
