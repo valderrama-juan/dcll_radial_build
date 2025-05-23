@@ -184,6 +184,7 @@ def get_radial_distribution(statepoint, tally_name, score, source_strength):
     radial_dist = {
         "mean": radial_dist_array,
         "std_dev": std_dev,
+        "r_grid": mesh.r_grid[:-1],
     }
 
     return radial_dist
@@ -201,8 +202,8 @@ def get_global_heating_and_tritium(statepoint, source_strength):
         "std_dev": heating_std_dev,
     }
 
-    tritium_mean = np.sum(data["heating"]["mean"])
-    tritium_std_dev = np.sqrt(np.sum(data["heating"]["std_dev"] ** 2))
+    tritium_mean = np.sum(data["(n,Xt)"]["mean"])
+    tritium_std_dev = np.sqrt(np.sum(data["(n,Xt)"]["std_dev"] ** 2))
 
     global_tritium = {
         "mean": tritium_mean,
@@ -289,18 +290,22 @@ def get_energy_spectrum_with_lethargy(statepoint, tally_name):
         + (outer_std_dev_sum / np.sum(flux_outer) ** 2)
     )
 
-    flux_inner_dict = {}
-    flux_inner_dict["mean"] = flux_inner_normalized
-    flux_inner_dict["std_dev"] = inner_std_dev_normalized
+    flux_inner_dict = {
+        "energy_bins": energy_bins,
+        "mean": flux_inner_normalized,
+        "std_dev": inner_std_dev_normalized,
+    }
 
-    flux_outer_dict = {}
-    flux_outer_dict["mean"] = flux_outer_normalized
-    flux_outer_dict["std_dev"] = outer_std_dev_normalized
+    flux_outer_dict = {
+        "energy_bins": energy_bins,
+        "mean": flux_outer_normalized,
+        "std_dev": outer_std_dev_normalized,
+    }
 
-    return flux_inner_dict, flux_outer_dict, energy_bins
+    return flux_inner_dict, flux_outer_dict
 
 
-def get_h3_spectrum(statepoint, tally_name, source_strength):
+def get_h3_spectrum(statepoint, tally_name):
     """
     Extracts neutron energy strectra at innermost and outermost radii of a cylindrical mesh.
     Normalized by lethargy (u).
@@ -321,41 +326,70 @@ def get_h3_spectrum(statepoint, tally_name, source_strength):
     """
     tally = statepoint.get_tally(name=tally_name)
 
-    mesh = tally.find_filter(openmc.MeshFilter).mesh
+    mesh = tally.find_filter(openmc.MeshFilter)
     energy_filter = tally.find_filter(openmc.EnergyFilter)
     energy_tuples = energy_filter.bins  # List of (E_low, E_high)
     energy_bins = np.array(
         [t[0] for t in energy_tuples] + [energy_tuples[-1][1]]
     )
 
-    score_index = tally.scores.index("(n,Xt)")
-    volumes = mesh.volumes.reshape(mesh.dimension)
-
-    mesh = tally.find_filter(openmc.MeshFilter)
     mean = tally.get_reshaped_data("mean")
+    std_dev = tally.get_reshaped_data("std_dev")
+
     energy = mean[:, :, 0, 0]
     reshaped_energy = energy.reshape(
-        (
-            mesh.shape[0],
-            mesh.shape[1],
-            mesh.shape[2],
-            len(energy_bins) - 1,
-        )
+        (mesh.shape[0], mesh.shape[1], mesh.shape[2], len(energy_bins) - 1)
     )  # shape: (r, z, 1, energy)
+
+    reshaped_std_dev = std_dev.reshape(
+        (mesh.shape[0], mesh.shape[1], mesh.shape[2], len(energy_bins) - 1)
+    )
 
     # Inner mesh: radial index 0
     h3_inner_spectrum = reshaped_energy[0, :, 0, :]
     h3_inner = h3_inner_spectrum.mean(axis=0)
+    inner_std_dev = reshaped_std_dev[0, :, 0, :]
+    inner_std_dev = np.sqrt(np.mean(inner_std_dev**2, axis=0))
 
     # Outer mesh: radial index -1
     h3_outer_spectrum = reshaped_energy[-1, :, 0, :]
     h3_outer = h3_outer_spectrum.mean(axis=0)
+    outer_std_dev = reshaped_std_dev[-1, :, 0, :]
+    outer_std_dev = np.sqrt(np.mean(outer_std_dev**2, axis=0))
+
+    h3_inner_normalized = h3_inner / np.sum(h3_inner)
+    h3_outer_normalized = h3_outer / np.sum(h3_outer)
+
+    inner_std_dev_sum = np.sqrt(np.sum(inner_std_dev**2))
+    outer_std_dev_sum = np.sqrt(np.sum(outer_std_dev**2))
+
+    inner_std_dev_normalized = h3_inner_normalized * np.sqrt(
+        np.where(h3_inner > 0, (inner_std_dev / h3_inner), 0) ** 2
+        + (inner_std_dev_sum / np.sum(h3_inner)) ** 2
+    )
+
+    outer_std_dev_normalized = h3_outer_normalized * np.sqrt(
+        np.where(h3_outer > 0, (outer_std_dev / h3_outer), 0) ** 2
+        + (outer_std_dev_sum / np.sum(h3_outer) ** 2)
+    )
+
+    h3_inner_dict = {
+        "energy_bins": energy_bins,
+        "mean": h3_inner_normalized,
+        "std_dev": inner_std_dev_normalized,
+    }
+
+    h3_outer_dict = {
+        "energy_bins": energy_bins,
+        "mean": h3_outer_normalized,
+        "std_dev": outer_std_dev_normalized,
+    }
 
     # Normalize to compare shape only
     # h3_inner /= np.sum(h3_inner)
     # h3_outer /= np.sum(h3_outer)
 
-    return h3_inner, h3_outer, energy_bins
+    return h3_inner_dict, h3_outer_dict
 
 
 def get_cell_tally_result(statepoint, tally_name):
