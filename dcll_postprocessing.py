@@ -4,7 +4,8 @@ import numpy as np
 
 def make_mesh_to_vtk(statepoint_file, tally_name, filename):
     """
-    Extracts mesh tally data from a statepoint file and writes it to a VTK file for visualization.
+    Extracts mesh tally data from a statepoint file and writes it to a VTK file
+    for visualization.
 
     It reshapes the tally data according to the mesh dimensions and writes
     each score (e.g., 'flux', 'heating') as a separate dataset in the VTK file.
@@ -80,7 +81,7 @@ def estimate_source_stength_from_fw(statepoint):
     return source_strength
 
 
-def get_reshaped_data(statepoint, tally_name, source_strength):
+def get_reshaped_data_and_std_dev(statepoint, tally_name, source_strength):
     """
     Estimates the neutron source strength (neutrons/second) based on the heating
     of the first wall and a target neutron wall loading (NWL).
@@ -146,31 +147,24 @@ def get_reshaped_data(statepoint, tally_name, source_strength):
 
 def get_radial_distribution(statepoint, tally_name, score, source_strength):
     """
-    Calculates radial distribution of tally results for a given score, summed over phi (toroidal) angles
+    Calls get_reshaped_data and calculates radial distribution of tally results for a given
+    score, summed over phi (toroidal) angles
 
     Arguments:
-        reshaped_data (dict) : Dictionary mapping each tally score (e.g., 'flux', 'heating')
-            to a 3D NumPy array representing the spatial distribution of that score across the mesh,
-            normalized by volume and source strength, with standard deviaiton
-            Example:{
-                        'flux': {
-                            'mean': flux_array,
-                            'std_dev': flux_std_array
-                        },
-                        'heating': {
-                            'mean': heating_array,
-                            'std_dev': heating_std_array
-                        }
-                    }
+        statepoint (openmc.StatePoint) : An OpenMC statepoint object containing tally results
+
+        tally_name (str) : The name of the mesh tally to extract.
 
         score (str) : Score of interest
 
-        mesh (openmc.RegularMesh) : The OpenMC mesh object corresponding to the tally given as an argument
+        source_strength (float) : Estimated neutron source strength in neutrons per second,
+            found from estimate_source_strength_from_fw
 
     Returns:
-        radial_dist (dict) : radial distribution of tally results summed over phi, with standard deviations
+        radial_dist (dict) : radial distribution of tally results summed over phi, with
+            standard deviations and radial dimensions
     """
-    reshaped_data, mesh = get_reshaped_data(
+    reshaped_data, mesh = get_reshaped_data_and_std_dev(
         statepoint, tally_name, source_strength
     )
     z_grid = mesh.z_grid[:-1]
@@ -191,7 +185,23 @@ def get_radial_distribution(statepoint, tally_name, score, source_strength):
 
 
 def get_global_heating_and_tritium(statepoint, source_strength):
-    data, mesh = get_reshaped_data(
+    """
+    Calls get_reshaped_data and calculates total heating and tritium production over the whole mesh
+
+    Arguments:
+        statepoint (openmc.StatePoint) : An OpenMC statepoint object containing tally results
+
+        source_strength (float) : Estimated neutron source strength in neutrons per second,
+            found from estimate_source_strength_from_fw
+
+    Returns:
+        global_heating (dict) : heating tally summed over all mesh elements, mean and standard
+            deviation
+
+        global_tritium (dict) : tritium production tally summed over all mesh elements, mean and
+            standard deviation
+    """
+    data, mesh = get_reshaped_data_and_std_dev(
         statepoint, "full mesh tally", source_strength
     )
     heating_mean = np.sum(data["heating"]["mean"])
@@ -224,13 +234,12 @@ def get_energy_spectrum_with_lethargy(statepoint, tally_name):
         tally_name (str) : The name of the mesh tally to extract.
 
     Returns:
-        flux_inner (1D NumPy array) : Flux per unit lethargy at innermost radius on the
-            cylindrical mesh
+        flux_inner_dict (dict) : Flux per unit lethargy at innermost radius on the
+            cylindrical mesh, with standard deviation and energy bins
 
-        flux_outer (1D NumPy array) : Flux per unit lethargy at outermost radius on the
-            cylindrical mesh
+        flux_outer_dict (dict) : Flux per unit lethargy at outermost radius on the
+            cylindrical mesh, with standard deviation and energy bins
 
-        energy_bins (1D NumPy array) : energy bins from the energy filter on the tally
     """
     tally = statepoint.get_tally(name=tally_name)
 
@@ -316,13 +325,11 @@ def get_h3_spectrum(statepoint, tally_name):
         tally_name (str) : The name of the mesh tally to extract.
 
     Returns:
-        h3_inner (1D NumPy array) : H3 production per unit lethargy at innermost radius on the
-            cylindrical mesh
+        h3_inner_dict (dict) : H3 production as a function of neutron energy at innermost radius
+            on the cylindrical mesh, with standard deviation and energy bins
 
-        he_outer (1D NumPy array) : H3 production per unit lethargy at outermost radius on the
-            cylindrical mesh
-
-        energy_bins (1D NumPy array) : energy bins from the energy filter on the tally
+        he_outer_dict (dict) : H3 production as a function of neutron energy at outermost radius
+            on the cylindrical mesh, with standard deviation and energy bins
     """
     tally = statepoint.get_tally(name=tally_name)
 
@@ -399,14 +406,14 @@ def get_cell_tally_result(statepoint, tally_name):
     Arguments:
         statepoint (openmc.StatePoint) : An OpenMC statepoint object containing tally results
 
-        tally_name (str) : The name of the mesh tally to extract.
+        tally_name (str) : The name of the cell tally to extract.
 
     Returns:
-        result (float) : cell tally result
-
-        std_dev (float) : standard deviation of cell tally result
+        cell_tally_dict (dict) : Total cell tally result with standard deviation
     """
     cell_tally = statepoint.get_tally(name=tally_name)
     result = cell_tally.mean[0][0][0]
     std_dev = cell_tally.std_dev[0][0][0]
-    return result, std_dev
+
+    cell_tally_dict = {"result": result, "std_dev": std_dev}
+    return cell_tally_dict

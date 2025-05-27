@@ -5,6 +5,9 @@ import json
 
 
 def convert_dict_lists_to_arrays(d):
+    """
+    Called after reading JSON file to convert dictionary items to arrays
+    """
     if isinstance(d, dict):
         return {k: convert_dict_lists_to_arrays(v) for k, v in d.items()}
     elif isinstance(d, list):
@@ -13,48 +16,11 @@ def convert_dict_lists_to_arrays(d):
         return d
 
 
-def get_radial_distribution(reshaped_data, score, mesh):
+def plot_heating_and_tritium():
     """
-    Calculates radial distribution of tally results for a given score, summed over phi (toroidal) angles
-
-    Arguments:
-        reshaped_data (dict) : Dictionary mapping each tally score (e.g., 'flux', 'heating')
-            to a 3D NumPy array representing the spatial distribution of that score across the mesh,
-            normalized by volume and source strength, with standard deviaiton
-            Example:{
-                        'flux': {
-                            'mean': flux_array,
-                            'std_dev': flux_std_array
-                        },
-                        'heating': {
-                            'mean': heating_array,
-                            'std_dev': heating_std_array
-                        }
-                    }
-
-        score (str) : Score of interest
-
-        mesh (openmc.RegularMesh) : The OpenMC mesh object corresponding to the tally given as an argument
-
-    Returns:
-        radial_dist (dict) : radial distribution of tally results summed over phi, with standard deviations
+    Plots heating and tritium production (dual axis) as a function of radius for
+    the whole cross section
     """
-    z_grid = mesh.z_grid[:-1]
-    z_center = int(len(z_grid) / 2)
-    radial_dist_array = np.sum(
-        reshaped_data[score]["mean"][:, :, z_center], axis=1
-    )
-    midplane_std_dev = reshaped_data[score]["std_dev"][:, :, z_center]
-    std_dev = np.sqrt(np.sum(midplane_std_dev**2, axis=1))
-
-    radial_dist = {}
-    radial_dist["mean"] = radial_dist_array
-    radial_dist["std_dev"] = std_dev
-
-    return radial_dist
-
-
-def plot_heating_vs_tritum():
     with open("data.json", "r") as data:
         data = json.load(data)
     data = convert_dict_lists_to_arrays(data)
@@ -129,8 +95,11 @@ def plot_heating_vs_tritum():
     plt.show()
 
 
-def plot_flux_vs_tritum():
-
+def plot_flux_and_tritium():
+    """
+    Plots neutron flux and tritium production (dual axis) as a function of depth
+    in the outboard breeder
+    """
     with open("data.json", "r") as data:
         data = json.load(data)
 
@@ -220,7 +189,9 @@ def plot_flux_vs_tritum():
 
 
 def plot_energy_spectrum():
-
+    """
+    Plots neutron energy spectrum (normalized flux per unit lethargy)
+    """
     with open("data.json", "r") as data:
         data = json.load(data)
 
@@ -311,6 +282,9 @@ def plot_energy_spectrum():
 
 
 def plot_h3_spectrum():
+    """
+    Plots tritium production as a function of neutron energy
+    """
 
     with open("data.json", "r") as data:
         data = json.load(data)
@@ -365,7 +339,10 @@ def plot_h3_spectrum():
 
 
 def calculate_heating_to_tritium_ratio(total_heating_dict, total_tritium_dict):
-
+    """
+    Calculates the ratio of global heating to tritium, returns the ratio and the
+    ratio uncertainty
+    """
     total_heating = total_heating_dict["mean"]
     total_tritium = total_tritium_dict["mean"]
 
@@ -383,9 +360,10 @@ def calculate_heating_to_tritium_ratio(total_heating_dict, total_tritium_dict):
 
 
 def plot_heating_and_tritium_ratio():
-    # argument, data dictionaries
-    # call ratio function for each enrichment
-    # plot
+    """
+    Calls calulate_heating_to_tritium_ratio and plots it as a function of Lithium
+    enrichment
+    """
     with open("data.json", "r") as data:
         data = json.load(data)
 
@@ -430,7 +408,10 @@ def plot_heating_and_tritium_ratio():
 
 
 def plot_flux_and_tbr_ratio():
-
+    """
+    Calculates the ratio of flux to tritium production and plot is as a function
+    of depth in the outboard breeder
+    """
     with open("data.json", "r") as data:
         data = json.load(data)
 

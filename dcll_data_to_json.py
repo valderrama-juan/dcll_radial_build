@@ -8,7 +8,9 @@ with openmc.StatePoint("statepointfwEnergy.10.h5") as sp:
 
 results = {}
 with openmc.StatePoint("statepointPb157Li90.10.h5") as sp:
-
+    dcll_postprocessing.make_mesh_to_vtk(
+        sp, "full mesh tally", "mesh_to_vtk_test.vtk"
+    )
     results["fullmesh_heating_90"] = (
         dcll_postprocessing.get_radial_distribution(
             sp, "full mesh tally", "heating", source_strength
@@ -67,6 +69,9 @@ with openmc.StatePoint("statepointPb157Li90.1000.h5") as sp:
         dcll_postprocessing.get_radial_distribution(
             sp, "outboard mesh tally", "(n,Xt)", source_strength
         )
+    )
+    results["tbr_cell_tally_result"] = (
+        dcll_postprocessing.get_cell_tally_result(sp, "breeder H3-production")
     )
 
 
