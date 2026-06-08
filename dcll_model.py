@@ -190,11 +190,12 @@ class DCLLRadialBuild:
 
 def main():
     """
-    Prepares and runs the OpenMC simulation.
+    Prepares and runs the OpenMC simulation and renames the newest statepoint
+    to statepointPb157LiNat.<batch>.h5 (with a timestamp suffix if needed).
     """
-    if os.path.exists("statepoint.10.h5"):
-        os.remove("statepoint.10.h5")
+    import os, glob, re, datetime
 
+    # ---- Build model & settings ----
     model = DCLLRadialBuild("model.xml")
     model.make_mesh_tally()
     model.make_flux_mesh_tally()
@@ -203,8 +204,34 @@ def main():
     model.make_tallies()
     model.define_settings()
     model.define_source()
+
+    # ---- Run transport (MPI 3 ranks; 1 OpenMP thread per rank is set via env) ----
     model.model.run(mpi_args=["mpiexec", "-n", "3"])
-    os.rename("statepoint.1000.h5", "statepointPb157LiNat.1000.h5")
+    # If you want single-rank runs sometimes, comment the line above and use:
+    # model.model.run()
+
+    # ---- Post-run: find newest statepoint and rename consistently ----
+    candidates = glob.glob("statepoint.*.h5")
+    if not candidates:
+        raise RuntimeError("No statepoint.*.h5 found — did OpenMC finish?")
+
+    def batch_num(fn: str) -> int:
+        m = re.search(r"statepoint\.(\d+)\.h5$", os.path.basename(fn))
+        return int(m.group(1)) if m else -1
+
+    # Prefer the highest batch number; break ties by most-recent mtime
+    latest = max(candidates, key=lambda f: (batch_num(f), os.path.getmtime(f)))
+    m = re.search(r"statepoint\.(\d+)\.h5$", os.path.basename(latest))
+    batch = m.group(1) if m else "unknown"
+
+    dst = f"statepointPb157LiNat.{batch}.h5"
+    if os.path.exists(dst):
+        ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+        dst = f"statepointPb157LiNat.{batch}.{ts}.h5"
+
+    os.replace(latest, dst)
+    print(f"[post] Renamed {latest} -> {dst}")
+
 
 
 if __name__ == "__main__":
