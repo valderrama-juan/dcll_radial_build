@@ -1,1 +1,59 @@
 ignore.py
+# --- Codex/OpenMC cleanup rules added 2026-06-08 ---
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local environments
+.venv/
+venv/
+env/
+.env
+.env.*
+
+# OpenMC generated files
+statepoint*.h5
+statepoint*.hdf5
+summary.h5
+volume*.h5
+particle_restart*.h5
+tracks.h5
+
+# OpenMC XML generated in repo root
+/materials.xml
+/geometry.xml
+/settings.xml
+/tallies.xml
+/model.xml
+/mixedMaterials*.xml
+
+# OpenMC / simulation outputs
+tallies.out
+*.out
+*.log
+*.vtk
+*.vti
+*.xdmf
+
+# DAGMC / MOAB / mesh artifacts
+*.h5m
+*.sat
+*.step
+*.stp
+*.brep
+*.cub
+*.e
+*.exo
+
+# Large/scratch outputs
+results/
+outputs/
+scratch/
+run_*/
+archive_*/
+generated_archive_*/

@@ -11,7 +11,7 @@ def make_mesh_to_vtk(statepoint_file, tally_name, filename):
     each score (e.g., 'flux', 'heating') as a separate dataset in the VTK file.
     Data is volume-normalized by default.
 
-    Aruguments:
+    Arguments:
         statepoint_file (openmc.StatePoint) : The loaded OpenMC statepoint object
             containing tally results.
 

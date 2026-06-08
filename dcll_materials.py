@@ -1,4 +1,4 @@
-import openmc
+#import openmc
 import json
 import material_db_tools as mdbt
 
